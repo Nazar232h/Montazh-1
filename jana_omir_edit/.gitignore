@@ -1,0 +1,7 @@
+node_modules/
+out/
+fr/
+bundle.js
+a.wav
+song.mp3
+package*.json
