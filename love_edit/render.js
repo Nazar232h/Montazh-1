@@ -1,0 +1,5 @@
+// node render.js <папка> all | <номера кадров 0..455>
+const{chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path');const[,,out,...a]=process.argv;fs.mkdirSync(out,{recursive:true});
+const ks=a[0]=='all'?[...Array(456).keys()]:a.map(Number),N=Math.min(4,ks.length),q=[...ks];
+(async()=>{const sv=http.createServer((q,r)=>{const f=path.join(__dirname,path.basename(q.url)||'index.html');fs.readFile(f,(e,d)=>{if(e){r.statusCode=404;return r.end()}r.setHeader('content-type',f.endsWith('js')?'text/javascript':f.endsWith('html')?'text/html':'font/woff2');r.end(d)})}).listen(0);const u='http://127.0.0.1:'+sv.address().port+'/index.html';
+ const b=await chromium.launch();await Promise.all([...Array(N)].map(async()=>{const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.goto(u);await p.evaluate(()=>ready);while(q.length){const k=q.shift();fs.writeFileSync(`${out}/${String(k).padStart(4,'0')}.jpg`,Buffer.from(await p.evaluate(k=>shot(k),k),'base64'))}}));await b.close();sv.close()})();
