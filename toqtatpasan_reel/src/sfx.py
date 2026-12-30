@@ -87,5 +87,9 @@ raw=subprocess.run(['ffmpeg','-v','error','-i',S+'/ref/beckth.mp4','-vn','-ac','
 m=np.frombuffer(raw,np.float32).reshape(-1,2).astype(float);m=m[int(T0*SR):int(T0*SR)+N];m=np.pad(m,((0,N-len(m)),(0,0)))
 rms=lambda x:20*np.log10(np.sqrt((x**2).mean())+1e-9);print('music rms',rms(m),'peak',np.abs(m).max(),'sfx rms',rms(bus),'peak',np.abs(bus).max())
 env=lp(np.abs(bus).max(1),12).clip(0);duck=1-np.clip(env*1.1,0,.28)
-mix=m*.86*duck[:,None]+bus*.72;fo=np.ones(N);k=int(.55*SR);fo[-k:]=np.linspace(1,0,k)**1.3;fi=int(.02*SR);fo[:fi]=np.linspace(0,1,fi);mix*=fo[:,None]
-wavfile.write(S+'/mix.wav',SR,mix.astype(np.float32));wavfile.write(S+'/sfx.wav',SR,(bus*.72).astype(np.float32));print('mix peak',np.abs(mix).max())
+SFX=.10  # sfx level: barely audible under the song
+mix=m*1.3+bus*SFX;fo=np.ones(N);k=int(.55*SR);fo[-k:]=np.linspace(1,0,k)**1.3;fi=int(.02*SR);fo[:fi]=np.linspace(0,1,fi);mix*=fo[:,None]
+wavfile.write(S+'/mix.wav',SR,mix.astype(np.float32));wavfile.write(S+'/sfx.wav',SR,(bus*SFX).astype(np.float32));print('mix peak',np.abs(mix).max())
+
+w=int(.4*SR);q=lambda x,i:20*np.log10(np.sqrt((x[i:i+w]**2).mean())+1e-9)
+d=np.array([q(bus*SFX,i)-q(m*1.3,i) for i in range(SR,N-SR,w//2)]);print('sfx vs music dB: median',np.median(d).round(1),'loudest',d.max().round(1),'at',round(1+d.argmax()*.2+T0,1))
