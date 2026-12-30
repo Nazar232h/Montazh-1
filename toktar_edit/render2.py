@@ -148,8 +148,9 @@ def cam(x): return (x['k'],x['a'],x['b'],x['tm'],x['cam'],x['gr'])
 def bgimg(k,ts,cx,cy,z):
     im,_,_=src(k,ts); h,w=im.shape[:2]; return cv2.warpAffine(im,aff(k,cx,cy,z,h=h,w=w),(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
 LW=np.array([.18,.45,.37],f32)
+TB=[(g8(-8),0),(g8(-7),1),(g8(-6),2),(g8(-5),3)]; WB=[(K['r3'],0),(K['big'],1),(q(10.668),2)]; STROBE=(1,2)   # card switches: (time, variant)
 def title(x,t):
-    u=t-x['a']; bt=[g8(-8),g8(-7),g8(-6),g8(-5),g8(-4)]; j=max(i for i in range(4) if bt[i]<=t+1e-6); d=t-bt[j]; p=math.exp(-d*13)
+    u=t-x['a']; t0,j=[b for b in TB if b[0]<=t+1e-6][-1]; d=t-t0; p=math.exp(-d*13)
     sh=('stare',x['a'],x['b'],[(x['a'],24.92),(x['b'],26.1)],[(24.9,.59,.50,.745),(25.2,.53,.50,.745),(26.2,.50,.50,.68)],D(bg=1,gain=1.65,bl=.035))
     c,m,M,i,ts,e=base(sh,t,False); g=grade(c,m,**sh[5]); mm=soft(m)
     s=1+.10*p; rot=u*26+30*p*(-1)**j; col=np.zeros_like(c); ov=Ov()
@@ -170,7 +171,7 @@ def title(x,t):
     if u<TD: g,cc=[trans(z,'whip',1-(u+.008)/TD,-20,t,False) for z in(g,cc)]
     return g,cc,satm,ov,10*p,1.
 def winner(x,t):
-    B8=[x['a'],K['big'],q(10.668)]; j=max(i for i in range(3) if B8[i]<=t+1e-6); d=t-B8[j]; p=math.exp(-d*10); u=t-x['a']
+    t0,j=[b for b in WB if b[0]<=t+1e-6][-1]; d=t-t0; p=math.exp(-d*10); u=t-x['a']
     sh=('win',x['a'],x['b'],[(x['a'],46.2),(x['b'],47.35)],[(45.9,.49,.42,1.),(46.5,.49,.415,.95),(47.6,.47,.405,.78)],D(bg=1,gain=1.6))
     c,m,M,i,ts,e=base(sh,t); g=grade(c,m,**sh[5]); mm=soft(m); s=1+.12*p; X,Y=YX[1],YX[0]; ov=Ov(); col=np.zeros_like(c)
     T=tlayer('ТОҚТАР',335,.5,.44,s); glow=np.exp(-((X/W-.5)**2/.12+(Y/H-.42)**2/.09))
@@ -207,8 +208,9 @@ def generic(x,t):
         d=t-h; hx=x.get('cx',.5)
         if 0<=d+1e-6 and d<.4 and not(h==x['h'] and x.get('h2') and t>=x['h2']-1e-6):
             f=int(round(d*60)); ca=16*math.exp(-d*12)
-            if f==0: g=1-thr(g,.34); sat=0; tint=0         # impact frame: white-hot silhouette
-            elif f in(1,2): g=thr(g,.34); sat=0; tint=0
+            if x.get('soft') and f<3: g=shock(g*(1.5-.06*f),d,hx,.42); sat=sat*.6
+            elif f==0: g=1-thr(g,.34); sat=0; tint=0         # impact frame: white-hot silhouette
+            elif f in STROBE: g=thr(g,.34); sat=0; tint=0
             else:
                 g=shock(g*(1+.32*math.exp(-(d-.05)*12)),d,hx,.42); g=g+.32*rays(g,hx,.42,.7)*math.exp(-d*5)
                 g=streaks(g,int(h*100),x.get('ang',0)*.3-8,d*1.5,n=int(80*math.exp(-d*2)),k=.9*math.exp(-d*3)); sat=sat*ss(.03,.16,d)
@@ -219,7 +221,7 @@ def generic(x,t):
     if fx=='eye':
         g=g*ss(-.02,.28,u)*(.9+.12*math.sin(t*40)); lb=int(H*.5*(1-ss(0,.4,u)*.80)); g[:lb]=0; g[H-lb:]=0
         if t>=q(.60): g=g*(1+.8*math.exp(-(t-q(.60))*12)); 
-    elif fx=='electric': g=g+1.1*filaments(21,t*1.6,3)*blur(np.clip(1-m,0,1)*blur(m,60)*2,8); g=g*(1+.9*math.exp(-u*14))
+    elif fx=='electric': g=g*(1+.35*math.exp(-u*14))+.9*filaments(21,t*1.6,3)*blur(np.clip(1-m,0,1)*blur(m,60)*2,8)*(.3+.7*ss(.05,.35,u))
     elif fx=='ring': g=g*(1+.9*math.exp(-u*14))+.55*ring(t*40,1.0+.1*math.exp(-u*12),.5,.5)*(1-ss(.16,.42,blur(np.clip(g,0,1),14)))
     elif fx in('scrib','scrib2'):
         inv=int(u*60+.5)//5%2; o=thr(g,.34)
@@ -236,7 +238,7 @@ def generic(x,t):
         if f==0: g=1-thr(g,.4); sat=0
         elif f<3: g=thr(g,.4); sat=0
         else: g=shock(g*(1+1.1*math.exp(-u*10)),u,.5,.4,70); g=g+.7*rays(g,.5,.25,.6)*math.exp(-u*2)
-        if .28<u<.33: g=1-np.clip(g,0,1);sat=0
+        if .28<u<.33 and not x.get('soft'): g=1-np.clip(g,0,1);sat=0
     g=edges(g,x,t)
     if v<TD or u<TD: c=edges(c,x,t)
     if ov is not None and v<TD: ov=Ov()
