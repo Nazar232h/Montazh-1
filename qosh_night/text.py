@@ -12,6 +12,7 @@ def F(k,s):
 class T:
     """k шрифт, sz кегль, x/y базовая линия, t0..t1; sy вытянуть по вертикали; ring — обводка от руки, box — плашка, glow — неон"""
     def __init__(s,tx,k,sz,col,x,y,t0,t1,al='l',sy=1.,dur=.26,ring=None,box=None,glow=0,cut=0,pop=0):
+        sz=int(sz*.76);x=x if al=='c' else x*.72;y=y if y>900 else y*.86+50;sy=sy*1.25 if sy>1 else sy      # раскладка под 4:3
         f=F(k,sz);tr=FONT[k][2]*sz;xs=[f.getlength(tx[:i])+tr*i for i in range(len(tx))];w=f.getlength(tx)+tr*(len(tx)-1);g=90;w0,h0=int(w)+2*g+int(sz*.3),int(sz*1.75)+2*g;b=g+int(sz*1.15);a=np.zeros((h0,w0),np.float32)
         if k in('script','hand'):i=Image.new('L',(w0,h0));q=max(1,sz//(70 if k=='script' else 48));ImageDraw.Draw(i).text((g,b),tx,font=f,fill=255,anchor='ls',stroke_width=q,stroke_fill=255);a=np.asarray(i,np.float32)/255
         else:
@@ -50,10 +51,10 @@ TX=[
  T('сеніменен','light',80,WHITE,120,250,13.28,15.30,dur=.01),T('МӘҢГІГЕ','cond',222,CREAM,110,490,13.35,15.30),
  # «қалай жіберемін мен»
  T('қалай','bold',150,GREEN,110,330,15.43,17.18),T('жіберемін','script',250,WHITE,120,540,16.21,17.18),
- T('жіберемін','script',300,WHITE,960,960,17.18,18.10,al='c',dur=.01),T('[мен]','bold',190,GREEN,110,470,18.16,19.18),
+ T('жіберемін','script',300,WHITE,W/2,960,17.18,18.10,al='c',dur=.01),T('[мен]','bold',190,GREEN,110,470,18.16,19.18),
  # «сүйемін сені әлі де»
  T('СҮЙЕМІН','comic',150,WHITE,110,380,19.30,21.70,ring='2f6bff'),T('сені','script',340,PINK,230,690,20.09,21.70),
- T('әлі де','cond',260,CREAM,110,500,21.88,22.80),
+ T('әлі де','cond',290,CREAM,110,985,21.88,22.80),
  # вспышки названия на припеве
  *[T(*(('ҚОШТАСҚЫМ',) if k%2 else ('КЕЛМЕЙДІ',)),'cond',330,[WHITE,CREAM,WHITE,PINK][k%4],W/2,1000,BT(k+(.5 if k<35 else 0))+.06,BT(k+1),al='c',sy=1.45,cut=1) for k in(27,28,31,32,35,36)],
  # титул

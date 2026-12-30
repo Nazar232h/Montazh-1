@@ -2,7 +2,7 @@
 """Ночной тизер: film.py <клип.mp4> <выход.mp4> <часть/всего>  или  film.py <клип.mp4> <папка> 1.5,3.0,..."""
 import sys,os,math,subprocess,numpy as np,cv2
 from PIL import Image,ImageDraw,ImageFont
-cv2.setNumThreads(1);P_=os.path.dirname(os.path.abspath(__file__));W,H,FPS,DUR=1920,1080,25,35.6;N=int(DUR*FPS)
+cv2.setNumThreads(1);P_=os.path.dirname(os.path.abspath(__file__));W,H,FPS,DUR=1440,1080,25,35.6;N=int(DUR*FPS)
 A0=4.9;BT=lambda k:14.57-A0+k*.48435                                    # начало звука в клипе; k-я доля бита
 cl=lambda x:min(max(x,0.),1.);ss=lambda x:cl(x)**2*(3-2*cl(x));out=lambda x:1-(1-cl(x))**3
 exec(open(P_+'/text.py').read())
@@ -21,7 +21,7 @@ def src(s):                                                             # дро
     return a/255
 def cam(a,z=1.,cx=.5,cy=.5,fl=0,rot=0,dx=0,dy=0,rf=0):
     if fl:a=a[:,::-1]
-    k=W/1080*z;M=cv2.getRotationMatrix2D((1080*cx,720*cy),rot,k);M[0,2]+=W/2-1080*cx+dx;M[1,2]+=H/2-720*cy+dy;o=cv2.warpAffine(a,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT if rf else cv2.BORDER_CONSTANT);e=M[0,2]
+    k=max(W/1080,H/720)*z;dx=dx*.80;M=cv2.getRotationMatrix2D((1080*cx,720*cy),rot,k);M[0,2]+=W/2-1080*cx+dx;M[1,2]+=H/2-720*cy+dy;o=cv2.warpAffine(a,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT if rf else cv2.BORDER_CONSTANT);e=M[0,2]
     if e>1 and not rf:o=o*ss_((np.arange(W,dtype=np.float32)-e)/260)[None,:,None]      # край сдвинутого кадра уходит в темноту
     return o
 # ---------- цвет ----------
