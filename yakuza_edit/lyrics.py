@@ -1,0 +1,27 @@
+"""Syllable:start-time, words split by |, one string per phrase (timed to the reference TikTok)."""
+LINES = [
+"QA:0 LA:.4 MA:.57 SAN,:.7 | SE:.9 NI:1.08 | BAY:1.28 LA:1.55 MAI:1.75 YMYN,:1.95 | BA:2.4 RA:2.52 | BER!:2.98",
+"MEN:3.2 | IS:3.28 TEI:3.34 MIN:3.42 | SHY:3.5 NAIY,:3.72 | STIL:4.05 | JU:4.28 BAI:4.4 YM:4.5",
+"SHAI:4.95 QA:5.05 MAI:5.13 MYN,:5.25 | TEK:5.55 | DI:5.68 RIL:5.78 DE:5.9 TE:6.12 MIN:6.22",
+"DIR-:6.38 DIR!:6.58 | MIC:6.78 | CHECK:6.98 | BIR-:7.1 BIR:7.35 | BUL:7.48 | FLOW:7.75 | UN:8.0 GIR:8.18",
+"TEZ-:8.45 TEZ:8.6 | KIR-:8.7 KIR,:8.97 | PRRR!:9.33",
+"BIZ:9.74 | BAR:9.85 | DA:10.0 | SHOU:10.17 BIZ:10.37 | TI:10.55 RI:10.68 | BIL!:10.97",
+"A:11.2 BAI:11.38 LA:11.6 | JAT:11.75 CA:11.88 | TI:12.07 LIP:12.18 | TI:12.57 LIM:12.68",
+"YO!:12.95 | KET-:13.37 KET,:13.5 | DEM:13.77 | AL,:13.88 | DI:14.15 GI:14.22 DIK,:14.3 | TI:14.55 GI:14.62 LIP:14.7 | QAL!:14.86",
+"MA,:15.05 | OR:15.28 TAN:15.5 | TE:15.65 REK!:15.8",
+"MEN:16.2 DIK:16.42 | SKILL:16.57 | BEI:16.75 BE:16.85 RE:16.92 KET:17.0 | UI:17.05 KAS:17.1 TAR:17.28 DYN:17.42 | U:17.58 DE:17.68 ME:17.78 LI,:17.85 | AI,:17.93 | QOZ:18.03 GA:18.1 LY:18.2 SY:18.27",
+"KUN:18.35 DE:18.42 | ME:18.52 NI:18.6 | KOZ:18.7 GE:18.8 | A:18.87 LYP,:18.95 | SE:19.08 NIN:19.2 | I:19.45 SHIN:19.52 | A:19.6 SHI:19.68 DY:19.8",
+"SE:20.2 BE:20.32 BI:20.42 | MEN:20.6 DE:20.7 | SHYN:20.87 | ASH:21.0 CHY:21.1 | SHIT!:21.3",
+"JY:21.75 LAN:21.83 SHA:22.0 | JEI:22.1 MIN:22.2 | SE:22.28 NI:22.36 | SHAI:22.52 NA:22.78 MAI!:22.88",
+"AN:23.25 GI:23.38 ME:23.48 LE:23.6 RIN:23.95 NEN:24.08 | JU:24.18 REK:24.28 | AI:24.4 NI:24.5 DY:24.65",
+"A:24.88 RA:25.08 LAS:25.18 TYR:25.3 GAN:25.4 DAI:25.55 | SHAI:25.78 GA:25.98 | MAI!:26.08",
+"KAI:26.38 QAI:26.6 | QAI:26.98 NA:27.2 MAI:27.38",
+"US:27.78 TA:27.97 SAM,:28.18 | QO:28.45 YAM:28.75 | AI:28.97 A:29.28 MAI...:29.45",
+"UO:32.0", "UO:32.63", "UO:33.23", "UO:33.86", "UO:34.45", "UO:35.03"]
+def parse():
+    out=[]
+    for L in LINES:
+        ws=[]
+        for w in L.split(' | '): ws.append([(p.rsplit(':',1)[0],float(p.rsplit(':',1)[1])) for p in w.split()])
+        out.append(ws)
+    return out
