@@ -56,11 +56,11 @@ add(18.70,clip('felt',.13,.75),.6);add(18.6,whoosh(.35),.4)
 for q in range(8): add(18.82+q*.05,pop(320+q*50),.4,-.5+q*.13)
 for q,t in enumerate((18.95,19.16,19.4,19.64)): add(t,sh,.5,(-.4,.4,.4,-.4)[q])
 add(19.95,whoosh(.9,150,3500,.55),.6);add(20.1,clip('slide',4.78,5.33),.3)
-# medium: loudest SFX moments sit ~half (-6 dB) under the song
+# medium: loudest SFX moments sit ~quarter (-12 dB) under the song
 def r95(x): 
     m=x.mean(0);h=2205;e=np.sqrt((m[:len(m)//h*h].reshape(-1,h)**2).mean(1));return np.percentile(e[e>1e-4],90)
-g=.5*r95(song)/r95(bus);pk=np.abs(song).max()*.5/ (np.abs(bus).max()*g);bus*=g
-bus=np.tanh(bus/(.42))*.42  # soft cap: peaks never exceed about half of the song's 0.80
+g=.25*r95(song)/r95(bus);pk=np.abs(song).max()*.5/ (np.abs(bus).max()*g);bus*=g
+bus=np.tanh(bus/(.21))*.21  # soft cap: peaks never exceed about a quarter of the song's 0.80
 out=song+bus;f=int(.45*SR);out[:,-f:]*=np.linspace(1,0,f)**1.3;k=min(1,.96/np.abs(out).max());out*=k
 print('song r90 %.3f sfx r90 %.3f ratio %.2f | peaks song %.2f sfx %.2f mix %.2f'%(r95(song),r95(bus),r95(bus)/r95(song),np.abs(song).max(),np.abs(bus).max(),np.abs(out).max()))
 sf.write('mix.wav',out.T,SR);sf.write('sfxbus.wav',bus.T,SR)
