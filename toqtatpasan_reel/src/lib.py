@@ -43,6 +43,7 @@ class Clip:
         elif focus=='eyeL':cx,cy=q[6],q[7]
         X=tx*W+dx-sc*cx;Y=ty*H+dy-sc*cy
         if clamp:X=min(0,max(W-sc*1280,X));Y=min(0,max(H-sc*960,Y))
+        else:Y=max(Y,H-sc*960)  # never show the cut-off bottom edge of the source
         M=np.array([[sc,0,X],[0,sc,Y]],np.float64)
         if rot:
             k=1/(math.cos(abs(math.radians(rot)))-0)+abs(math.sin(math.radians(rot)))*W/H if clamp else 1

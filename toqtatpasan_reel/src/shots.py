@@ -78,11 +78,12 @@ def clones(items,t0,t1,cam=None,loop=False,bg=0,invert=(),tx=(),camkw=None,out=N
                 ink,a=cut(i,h,thr=.5,flip=fl,box=bx);dr=10*(t-ti)*(1 if cx<W/2 else -1)
                 o=paste(o,ink,a,cx+dr,cy,'red' if t-ti<.1 else 'ink')
             return o
-        o=items_draw(o,False);o=draw_tx(o,tx,t,None,True)
+        lit=(bg==1)!=inv
+        o=items_draw(o,False);o=draw_tx(o,[TC(w,RED) if lit and w.col==YEL else w for w in tx],t,None,True)
         a=None
         if cam:
             k=dict(z=1.25,tx=.5,ty=.42);k.update(camkw or {});ti=k.pop('ti',t0);pol=k.pop('pol',1);thr=k.pop('thr',.5);ch=k.pop('chan',(.75,.25,0))
-            k['z']*=1+.05*(t-t0)
+            dz=k.pop('dz',.05);k['z']*=1+dz*(t-t0)
             fr,a,q=c.cam_view(t,clamp=False,**k)
             if t>=ti:
                 if t-ti<.1:o=over(o,RED,cv2.GaussianBlur(a,(0,0),9))
@@ -91,8 +92,7 @@ def clones(items,t0,t1,cam=None,loop=False,bg=0,invert=(),tx=(),camkw=None,out=N
         o=items_draw(o,True)
         for q in scr:o=scribble(o,*q,t=t,n=n)
         if inv:o=o+(255-o.max(-1,keepdims=True)-o.min(-1,keepdims=True))
-        lit=(bg==1)!=inv
-        o=draw_tx(o,[TC(w,RED) if lit and w.col==YEL else w for w in tx],t,None,False)
+        o=draw_tx(o,[TC(w,RED if w.col==YEL else BLK) if lit and w.col in(YEL,WHT) else TC(w,WHT) if not lit and w.col==BLK else w for w in tx],t,None,False)
         return finish(o,n,grain=9,vig=False,hal=False)
     return f
 def scribble(o,kind,cx,cy,r,ti,col,t=0,n=0):
