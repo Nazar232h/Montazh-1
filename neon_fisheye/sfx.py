@@ -43,10 +43,10 @@ fx(1714,17.66,-3,1.2); fx(1492,18.12,-3)                 # train passes
 fx(1059,18.96,-6,.5,pk=False); fx(790,19.36,-8,2.4); fx(2908,19.38,-3,.7); fx(703,19.72,-2,pk=False)
 # song slows with the record at the very end
 i0=int(19.74*SR); u=np.arange(N-i0)/(N-i0); pos=i0+np.cumsum(np.maximum(0,1-u)**.8); tail=np.stack([np.interp(pos,np.arange(N),song[:,c]) for c in (0,1)],1); song[i0:]=tail*(1-u[:,None]**3)
-env=np.abs(bus).max(1); n=int(.02*SR); env=np.convolve(env,np.ones(n)/n,'same'); g=1-.38*np.clip(env/.25,0,1); g=np.convolve(g,np.ones(2*n)/(2*n),'same')
-bus*=.56; mix=song*.92*g[:,None]+bus; mix=np.where(np.abs(mix)>.7,np.sign(mix)*(.7+.27*np.tanh((np.abs(mix)-.7)/.27)),mix); mix[-480:]*=np.linspace(1,0,480)[:,None]
+env=np.abs(bus).max(1); n=int(.02*SR); env=np.convolve(env,np.ones(n)/n,'same'); g=1-.0*np.clip(env/.25,0,1); g=np.convolve(g,np.ones(2*n)/(2*n),'same')
+bus*=.28; GAIN=10**(7/20); mix=song*GAIN*g[:,None]+bus; mix[-480:]*=np.linspace(1,0,480)[:,None]
 rms=lambda x:20*np.log10(np.sqrt((x**2).mean())+1e-9)
-print('song',round(rms(song),1),'sfx',round(rms(bus),1),'mix',round(rms(mix),1),'peak',np.abs(mix).max().round(3))
+print('song',round(rms(song*GAIN),1),'sfx',round(rms(bus),1),'mix',round(rms(mix),1),'peak',np.abs(mix).max().round(3))
 for s in E.SH[1:]:
-    q=slice(int((s[0]-.03)*SR),int((s[0]+.2)*SR)); print(f"{s[0]}:{rms(bus[q])-rms(song[q]*g[q][:,None]*.92):+.0f}",end=' ')
-sp.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-c:a','pcm_s24le',f'{WK}/mix.wav'],input=mix.astype(np.float32).tobytes(),check=True)
+    q=slice(int((s[0]-.03)*SR),int((s[0]+.2)*SR)); print(f"{s[0]}:{rms(bus[q])-rms(song[q]*GAIN):+.0f}",end=' ')
+sp.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-af','alimiter=level_in=1:limit=0.87:attack=4:release=60:level=disabled','-ar',str(SR),'-c:a','pcm_s24le',f'{WK}/mix.wav'],input=mix.astype(np.float32).tobytes(),check=True)
