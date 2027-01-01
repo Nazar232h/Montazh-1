@@ -34,18 +34,12 @@ for a,b,ws in E.r.LY:                                    # letters ticking in, t
             for i in range(0,len(word),2): fx(275,t-.10+i*.20/len(word),-15,pk=False,rate=1+.08*(i%5),pan=.5*(-1)**i)
             fx(2354,t+.16,-10,.3)
         else: fx(2358,t,-9,rate=1.15)
-fx(1300,1.95,-2,1.6,pk=False); fx(1279,1.95,-7,2.2)      # lightning
-fx(1059,2.54,-5,.95,pk=False)                            # clock
-fx(1329,6.25,-4,1.0)                                     # fire
-fx(1438,10.68,-2); fx(1432,11.06,-3); fx(1438,11.28,-7)  # shutter
-fx(2596,13.14,-7,.8); fx(1329,16.88,-5,.9)
-fx(1714,17.66,-3,1.2); fx(1492,18.12,-3)                 # train passes
-fx(1059,18.96,-6,.5,pk=False); fx(790,19.36,-8,2.4); fx(2908,19.38,-3,.7)
+fx(790,19.36,-8,2.4); fx(2908,19.38,-3,.7)          # final lift + hit
 n=int(.25*SR); song[-n:]*=np.linspace(1,0,n)[:,None]**1.5
 env=np.abs(bus).max(1); n=int(.02*SR); env=np.convolve(env,np.ones(n)/n,'same'); g=1-.0*np.clip(env/.25,0,1); g=np.convolve(g,np.ones(2*n)/(2*n),'same')
-bus*=.28; GAIN=10**(7/20); mix=song*GAIN*g[:,None]+bus; mix[-480:]*=np.linspace(1,0,480)[:,None]
+bus*=.224; GAIN=10**(7/20); mix=song*GAIN*g[:,None]+bus; mix[-480:]*=np.linspace(1,0,480)[:,None]
 rms=lambda x:20*np.log10(np.sqrt((x**2).mean())+1e-9)
 print('song',round(rms(song*GAIN),1),'sfx',round(rms(bus),1),'mix',round(rms(mix),1),'peak',np.abs(mix).max().round(3))
 for s in E.SH[1:]:
     q=slice(int((s[0]-.03)*SR),int((s[0]+.2)*SR)); print(f"{s[0]}:{rms(bus[q])-rms(song[q]*GAIN):+.0f}",end=' ')
-sp.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-af','alimiter=level_in=1:limit=0.87:attack=4:release=60:level=disabled','-ar',str(SR),'-c:a','pcm_s24le',f'{WK}/mix.wav'],input=mix.astype(np.float32).tobytes(),check=True)
+sp.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-af','alimiter=level_in=1:limit=0.80:attack=4:release=60:level=disabled','-ar',str(SR),'-c:a','pcm_s24le',f'{WK}/mix.wav'],input=mix.astype(np.float32).tobytes(),check=True)

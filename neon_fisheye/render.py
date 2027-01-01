@@ -132,7 +132,7 @@ def starpoly(cx,cy,r,rot,n=9,seed=0,inner=.5):
     q=np.random.RandomState(seed); return np.array([[cx+math.cos(rot+i*math.pi/n)*r*(1 if i%2==0 else inner)*q.uniform(.85,1.12),cy+math.sin(rot+i*math.pi/n)*r*(1 if i%2==0 else inner)*q.uniform(.85,1.12)] for i in range(2*n)])
 def poly(im,pts,col,sh=4): cv2.fillPoly(im,[np.round(pts*16).astype(np.int32)],col,cv2.LINE_AA,sh)
 
-_g={}; WOBBLE=1
+_g={}; WOBBLE=1; EDGE=0
 def glyphs(word,font,size,col):
     key=(word,font,size,col)
     if key not in _g:
@@ -174,7 +174,8 @@ def text(t,front):
                     ap=t0-.10+i*.20/n; sn=t0+.07+i*.16/n
                     if ts<ap-1e-6 : continue
                     e=back((ts-sn)/.12) if ts>sn else 0
-                    px+=(1-e)*q[0]*240; py+=(1-e)*(q[1]*210+ (60 if q[1]>0 else -60)); rot=(1-e)*q[2]*48
+                    if EDGE: q=(q[0]*.4,abs(q[1])*.35*(1 if y>H/2 else -1),q[2]*.6,q[3])   # scatter outwards only, never across the face
+                    px+=(1-e)*q[0]*240; py+=(1-e)*(q[1]*210+ (0 if EDGE else 60 if q[1]>0 else -60)); rot=(1-e)*q[2]*48
                     if an=='fall' and t>19.72+i*.022:
                         f=t-19.72-i*.022; py+=9000*f*f+120*f; px+=q[3]*330*f; rot+=q[2]*260*f
                 px=min(max(px,70),W-70); paste(L,spr,px,py,spr.shape[1]/2,cg,rot,sc); used=True
