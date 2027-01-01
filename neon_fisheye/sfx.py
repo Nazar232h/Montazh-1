@@ -27,7 +27,7 @@ for k,s in enumerate(E.SH):
     elif kd=='c': fx(1491,t+.02,-1,1.0); w+=1
     elif kd=='y': fx(2908,t,-5,.6)
     else:
-        prev=E.SH[k-1][1]; fx(1492,t+.02,-3,.7,rate=1.15); fx(scr[j%len(scr)],t,-3 if prev=='d' else -6,.45,pk=False,pan=(-.3,.3)[j%2]); j+=1
+        fx(1492,t+.02,-4,.7,rate=.9)
 for a,b,ws in E.r.LY:                                    # letters ticking in, then snapping together
     for (t,word,*_,an) in ws:
         if an=='fly':
@@ -40,9 +40,8 @@ fx(1329,6.25,-4,1.0)                                     # fire
 fx(1438,10.68,-2); fx(1432,11.06,-3); fx(1438,11.28,-7)  # shutter
 fx(2596,13.14,-7,.8); fx(1329,16.88,-5,.9)
 fx(1714,17.66,-3,1.2); fx(1492,18.12,-3)                 # train passes
-fx(1059,18.96,-6,.5,pk=False); fx(790,19.36,-8,2.4); fx(2908,19.38,-3,.7); fx(703,19.72,-2,pk=False)
-# song slows with the record at the very end
-i0=int(19.74*SR); u=np.arange(N-i0)/(N-i0); pos=i0+np.cumsum(np.maximum(0,1-u)**.8); tail=np.stack([np.interp(pos,np.arange(N),song[:,c]) for c in (0,1)],1); song[i0:]=tail*(1-u[:,None]**3)
+fx(1059,18.96,-6,.5,pk=False); fx(790,19.36,-8,2.4); fx(2908,19.38,-3,.7)
+n=int(.25*SR); song[-n:]*=np.linspace(1,0,n)[:,None]**1.5
 env=np.abs(bus).max(1); n=int(.02*SR); env=np.convolve(env,np.ones(n)/n,'same'); g=1-.0*np.clip(env/.25,0,1); g=np.convolve(g,np.ones(2*n)/(2*n),'same')
 bus*=.28; GAIN=10**(7/20); mix=song*GAIN*g[:,None]+bus; mix[-480:]*=np.linspace(1,0,480)[:,None]
 rms=lambda x:20*np.log10(np.sqrt((x**2).mean())+1e-9)

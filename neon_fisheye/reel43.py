@@ -27,33 +27,56 @@ SH=[(0,'f',5036,0,0,0,{}),(.38,'d','a','storm',560,0,{}),(.88,'d','b','v1610',60
  (16.50,'d','a','v1610',620,0,{}),(16.88,'f',52299,0,0,0,{}),(17.25,'d','b','v52312',610,16,{}),
  (17.62,'f',4431,0,0,0,{}),(18.12,'f',4449,0,0,0,{}),(18.42,'d','b','storm',600,15,{}),
  (18.72,'d','a','v3903',600,0,{}),(18.96,'f',28889,0,0,0,{}),(19.38,'d','a','burst',620,0,{'sil':1})]
-I,C='Inter','ShantellSans'
-r.LY=[(.38,1.29,[(.38,'себебі',C,150,WHT,720,905,1,'pop')]),
- (1.29,2.29,[(1.29,'тоқтатпасаң',I,218,YEL,720,235,0,'fly')]),
- (2.29,3.71,[(2.29,'дер',C,150,WHT,300,720,1,'pop'),(2.54,'кезінде',I,250,WHT,720,885,1,'fly')]),
- (3.71,4.67,[(3.71,'мен',C,140,WHT,215,300,1,'pop'),(3.92,'де',C,140,WHT,1215,300,1,'pop'),(4.04,'есімді',I,285,YEL,720,880,1,'fly')]),
- (4.67,6.04,[(4.67,'білмей',I,290,YEL,720,235,0,'fly'),(5.29,'кетем',C,210,WHT,820,870,1,'pop')]),
- (6.04,6.96,[(6.04,'бұл',C,160,WHT,270,760,1,'pop'),(6.25,'сезімді',I,285,YEL,720,235,0,'fly')]),
- (6.96,8.40,[(6.96,'еш',C,170,WHT,240,690,1,'pop'),(7.25,'сезімге',I,270,YEL,720,880,1,'fly')]),
- (8.40,9.17,[(8.44,'теңеуге',I,270,WHT,720,230,0,'fly')]),
- (9.17,10.17,[(9.17,'келмейді',I,240,YEL,720,885,1,'fly')]),
- (10.17,10.42,[(10.17,'екен',I,430,BLK,720,540,1,'pop')]),
- (11.06-.35,11.71,[(10.71,'суретіңнен',I,225,YEL,720,890,1,'fly')]),
- (11.71,13.12,[(11.71,'көзімді',I,280,WHT,720,225,0,'fly'),(12.50,'алмай',C,190,YEL,860,885,1,'pop')]),
- (13.12,14.04,[(13.12,'күнде',I,300,YEL,720,235,0,'fly'),(13.50,'осылай',C,180,WHT,720,890,1,'pop')]),
- (14.04,15.46,[(14.04,'өзімді',I,280,WHT,720,225,0,'fly'),(14.88,'алдаймын',I,235,YEL,720,885,1,'fly')]),
- (15.46,16.50,[(15.50,'табайықшы',I,232,YEL,720,230,0,'fly'),(16.33,'ау',C,240,WHT,1130,800,1,'pop')]),
- (16.50,17.62,[(16.50,'бір',C,180,WHT,270,740,1,'pop'),(16.88,'амалын',I,270,YEL,720,885,1,'fly')]),
- (17.62,18.72,[(17.62,'бара',I,320,WHT,560,280,1,'fly'),(18.12,'жатыр',I,310,YEL,800,840,1,'fly')]),
- (18.72,20.5,[(18.75,'төзім',I,310,YEL,720,235,0,'fly'),(19.38,'қалмай',I,275,WHT,720,885,1,'fall')])]
+# lettering: four faces mixed (WORKDIR/type/): N NauryzRedKeds, M TD Mars, C Christopher, K brush marker. No outlines anywhere.
+N,M,C,K='nauryz.ttf','mars.otf','chris.ttf','marker.ttf'
+_f={}; _g={}
+def font(fn,sz):
+    if (fn,sz) not in _f: _f[fn,sz]=ImageFont.truetype(f'{WK}/type/{fn}',sz)
+    return _f[fn,sz]
+SX={K:.84}; TR={N:-.01,M:-.035,C:0,K:-.02}
+def size_for(word,fn,width,hmax):
+    f=font(fn,200); b=f.getbbox(word); w=f.getlength(word)*SX.get(fn,1)+TR[fn]*200*len(word); return int(200*min(width/w,hmax/(b[3]-b[1])))
+def brush(a,seed):
+    """dry-marker look: slanted, condensed, frayed edge, streaks that run with the stroke"""
+    h,w=a.shape; rs=seed*37; yy_,xx_=np.mgrid[0:h,0:w].astype(np.float32); cx,cy=w/2,h/2
+    n=samp(N2,xx_*2.2+rs,yy_*2.2); mx=cx+(xx_-cx)/SX[K]+(yy_-cy)*.20/SX[K]+(n-.5)*h*.030; my=yy_+(samp(N2,xx_*2+90,yy_*2+rs)-.5)*h*.022
+    a=cv2.remap(a,mx,my,cv2.INTER_LINEAR); d=(xx_*.35-yy_)
+    st=samp(N2,d*.5+rs*3,(xx_+yy_*.35)*6.5+rs); gr=samp(N1,xx_*1.1+rs*5,yy_*1.1+rs*2); cut_=np.clip((st*.8+gr*.5-.90)*8,0,1); return a*(1-.85*cut_)
+def glyphs(word,fn,size,col):
+    key=(word,fn,size,col)
+    if key not in _g:
+        f=font(fn,size); b=f.getbbox(word); pad=int(size*.75); x=0; o=[]; sx=SX.get(fn,1); h=b[3]+2*pad
+        for i,ch in enumerate(word):
+            ln=f.getlength(ch); w=int(ln)+2*pad; im=Image.new('L',(w,h),0); ImageDraw.Draw(im).text((pad,pad),ch,font=f,fill=255); a=np.asarray(im,np.float32)/255
+            if fn==K: a=brush(a,i+len(word)*7+ord(ch)%50)
+            a=a[...,None]; o.append((np.concatenate([np.array(col,np.float32)/255*a,a],2),x+ln*sx/2,ch)); x+=ln*sx+TR[fn]*size
+        _g[key]=(o,x-TR[fn]*size,pad+(b[1]+b[3])/2)
+    return _g[key]
+r.glyphs=glyphs; r.WOBBLE=0
+# start, end, [(onset, word, face, max width, max height, colour, x, y, in front?, animation)]
+LYR=[(.38,1.29,[(.38,'Себебі',C,760,250,WHT,720,880,1,'pop')]),
+ (1.29,2.29,[(1.29,'ТОҚТАТПАСАҢ',N,1330,230,YEL,720,215,0,'fly')]),
+ (2.29,3.71,[(2.29,'ДЕР',K,330,150,WHT,250,660,1,'pop'),(2.54,'Кезінде',C,1120,330,YEL,740,870,1,'fly')]),
+ (3.71,4.67,[(3.71,'МЕН',K,330,150,WHT,215,250,1,'pop'),(3.92,'ДЕ',K,230,150,WHT,1190,250,1,'pop'),(4.04,'ЕСІМДІ',N,1060,230,YEL,720,880,1,'fly')]),
+ (4.67,6.04,[(4.67,'БІЛМЕЙ',K,1060,270,YEL,720,215,0,'fly'),(5.29,'КЕТЕМ',M,960,210,WHT,720,890,1,'pop')]),
+ (6.04,6.96,[(6.04,'Бұл',C,430,230,WHT,290,760,1,'pop'),(6.25,'СЕЗІМДІ',N,1180,240,YEL,720,215,0,'fly')]),
+ (6.96,8.40,[(6.96,'ЕШ',K,270,180,WHT,215,620,1,'pop'),(7.25,'Сезімге',C,1160,340,YEL,720,860,1,'fly')]),
+ (8.40,9.17,[(8.44,'ТЕҢЕУГЕ',N,1180,240,WHT,720,215,0,'fly')]),
+ (9.17,10.17,[(9.17,'КЕЛМЕЙДІ',K,1180,250,YEL,720,880,1,'fly')]),
+ (10.17,10.42,[(10.17,'ЕКЕН',M,1250,400,BLK,720,540,1,'pop')]),
+ (10.71,11.71,[(10.71,'СУРЕТІҢНЕН',N,1260,230,YEL,720,885,1,'fly')]),
+ (11.71,13.12,[(11.71,'Көзімді',C,1150,340,WHT,720,220,0,'fly'),(12.50,'АЛМАЙ',M,980,210,YEL,720,885,1,'pop')]),
+ (13.12,14.04,[(13.12,'КҮНДЕ',K,960,270,YEL,720,215,0,'fly'),(13.50,'осылай',C,820,240,WHT,720,885,1,'pop')]),
+ (14.04,15.46,[(14.04,'ӨЗІМДІ',N,1060,240,WHT,720,205,0,'fly'),(14.88,'АЛДАЙМЫН',M,1340,210,YEL,720,890,1,'fly')]),
+ (15.46,16.50,[(15.50,'Табайықшы',C,1260,360,YEL,720,225,0,'fly'),(16.33,'АУ',K,420,260,WHT,1120,830,1,'pop')]),
+ (16.50,17.62,[(16.50,'БІР',K,360,190,WHT,270,670,1,'pop'),(16.88,'АМАЛЫН',M,1240,220,YEL,720,885,1,'fly')]),
+ (17.62,18.72,[(17.62,'БАРА',M,1000,250,WHT,720,240,1,'fly'),(18.12,'жатыр',C,1000,330,YEL,760,850,1,'fly')]),
+ (18.72,20.5,[(18.75,'ТӨЗІМ',N,960,250,YEL,720,215,0,'fly'),(19.38,'ҚАЛМАЙ',K,1080,270,WHT,720,880,1,'fall')])]
+r.LY=[(a,b,[(t,w,fn,size_for(w,fn,wd,hm),col,x,y,fr,an) for t,w,fn,wd,hm,col,x,y,fr,an in ws]) for a,b,ws in LYR]
 def shot(t):
     k=max(i for i,s in enumerate(SH) if s[0]<=t+1e-4); return k,SH[k],(SH[k+1][0] if k+1<len(SH) else END)
-def spin(t):
-    """disc angle: steady 33-ish rpm feel + back-spin on every disc cut; second value = the extra spin the performer shares"""
-    k,s,_=shot(t); a=t-s[0]; w=130*t
-    if t>19.72: u=min(1,(t-19.72)/.36); w=130*19.72+130*(u-.5*u*u)*.36
-    e=(1-min(1,a/.26))**3 if k and s[1]!='f' else 0
-    return w, e*(-150 if k%2 else 120)
+OMEGA=-9.                                     # deg/s, negative = counter-clockwise (40 s per turn)
+def spin(t): return OMEGA*t,0.
 
 def make_ring():
     """transparent ring artwork that rotates: lyric text, red/blue arcs, ticks"""
@@ -62,7 +85,7 @@ def make_ring():
     for ch in q:
         w=ft.getlength(ch); g=Image.new('L',(80,80),0); ImageDraw.Draw(g).text((40-w/2,16),ch,font=ft,fill=255); g=np.asarray(g,np.float32)/255
         a+=(w+5)/2/L*2*math.pi; x,y=n/2+rad*math.sin(a),n/2-rad*math.cos(a); c,s=math.cos(a),math.sin(a); M=np.float32([[c,-s,x-c*40+s*36],[s,c,y-s*40-c*36]])
-        m=cv2.warpAffine(g,M,(n,n))[...,None]; col=np.array(YEL if ch=='•' else WHT,np.float32)/255; im=im*(1-m)+np.concatenate([col*m,m],2); a+=(w+5)/2/L*2*math.pi
+        m=cv2.warpAffine(g,M,(n,n))[...,None]; col=np.array(YEL if ch=='•' else WHT,np.float32)/255; m=m*.5; im=im*(1-m)+np.concatenate([col*m,m],2); a+=(w+5)/2/L*2*math.pi
     for col,a0,a1,rr in ((RED,10,58,.963),(BLU,130,150,.963),(YEL,215,290,.963),(WHT,310,316,.963)):
         m=np.zeros((n,n),np.float32); cv2.ellipse(m,(n//2,n//2),(int(rr*RO),)*2,0,a0,a1,1.,9,cv2.LINE_AA); m=m[...,None]; im=im*(1-m)+np.concatenate([np.array(col,np.float32)/255*m,m],2)
     return im
@@ -87,7 +110,7 @@ def person(c,t,h,roll,dx,flip,ph,zoom):
     l=f@np.array([.42,.43,.15],np.float32); l=np.clip((l-.04)/.60,0,1)**.95; l=np.clip(l+.5*(l-blur(l,14,2)),0,1); return np.clip(l+.6*(l-blur(l,1.6)),0,1),p,fd
 def disc(t,k,s,a,dur,beat):
     _,kind,c,bg,h,roll,ex=s; w,ph=spin(t); w0,p0=spin(max(0,t-1/FPS)) if a>1/FPS else (w,ph); om=(w+ph)-(w0+p0); ang=w+ph
-    R_=math.radians(ang); ca,sa=math.cos(R_),math.sin(R_); zoom=1+.05*a/dur+.10*max(0,1-a/.14)**2+.015*beat
+    R_=math.radians(ang); ca,sa=math.cos(R_),math.sin(R_); zoom=1+.04*a/dur
     full=np.zeros((H,W,3),np.float32); ox,oy=CX-DO//2,CY-DO//2; ix,iy=CX-DI//2,CY-DI//2
     # vinyl
     n=samp(N2,(rA-R_)*163+700,rR*900); shine=(np.clip(np.cos(2*(rA-.6)),0,1)**9+.35*np.clip(np.cos(2*(rA-2.1)),0,1)**14)
@@ -103,14 +126,14 @@ def disc(t,k,s,a,dur,beat):
     st=math.floor(t*12)
     if 'star' in ex:
         col,ux,uy,q=ex['star']; im=np.ascontiguousarray(B,np.float32).copy(); g=back(a/.16+.3) if SH[k-1][6].get('star')!=ex['star'] else 1
-        poly(im,starpoly(RI+ux*RI,RI+uy*RI,q*RI*g,R_*.5+st*.03,8,int(q*100),.48),tuple(float(z)/255 for z in col)); B=im
+        poly(im,starpoly(RI+ux*RI,RI+uy*RI,q*RI*g,R_,8,int(q*100),.48),tuple(float(z)/255 for z in col)); B=im
     if 'card' in ex:
         im=np.ascontiguousarray(B,np.float32).copy(); g=back(a/.16+.3); q=np.random.RandomState(st).uniform(-5,5,(4,2)); ww,hh=.40*RI*g,.62*RI*g
         poly(im,np.array([[RI-ww,RI-hh],[RI+ww,RI-hh],[RI+ww*.96,RI+hh],[RI-ww*1.03,RI+hh]])+q,tuple(float(z)/255 for z in ex['card'])); B=im
     sub=full[iy:iy+DI,ix:ix+DI]; m=CM[...,None]; sub[:]=sub*(1-m)+np.clip(B,0,1)*VIG[...,None]*m
     rim_=np.exp(-((RR-.992)/.005)**2)[...,None]*(.45+.3*beat); sub[:]=sub+rim_*ICE
     # tonearm
-    j=math.sin(t*9)*2+(18*math.exp(-a*14)*math.sin(a*70) if kind!='f' else 0); hx,hy=CX+.945*RO*math.cos(.52),CY+.945*RO*math.sin(.52)+j
+    j=math.sin(t*1.3)*2; hx,hy=CX+.945*RO*math.cos(.52),CY+.945*RO*math.sin(.52)+j
     pts=np.array([[1372,96],[1352,470],[hx+34,hy-58],[hx,hy]])
     for wd,cl in ((20,(.02,.03,.06)),(12,(.55,.78,.90)),(4,(.95,1.,1.))): cv2.polylines(full,[np.round(pts*16).astype(np.int32)],False,cl,wd,cv2.LINE_AA,4)
     cv2.circle(full,(1372,96),44,(.05,.09,.16),-1,cv2.LINE_AA); cv2.circle(full,(1372,96),44,(.55,.78,.90),4,cv2.LINE_AA); cv2.circle(full,(1372,96),14,tuple(x/255 for x in RED),-1,cv2.LINE_AA)
@@ -135,14 +158,14 @@ def disc(t,k,s,a,dur,beat):
         hot=(rim*.55+fl*(1 if sil else .85)+p*np.clip(l-.8,0,1)*.7+(p*.2 if sil else 0))*CM
         bloom=(blur(hot,5)*.6+blur(hot,18,4)*.75+blur(hot,60,8)*(.9+.5*beat))[...,None]*ICE
         light=((fl+fog*.50)*CM)[...,None]*np.array([.66,.90,1.],np.float32)*.95+bloom*CM[...,None]; sub[:]=1-(1-np.clip(sub,0,1))*(1-np.clip(light,0,1))
-    if a<.10 and k: sub[:]=sub+(.28*(1-a/.10))*CM[...,None]*ICE
+    
     return full
 def cut(t,k,s,a,dur):
     im=vframe(s[2],a,1.0); e=max(0,1-a/.15)**2; z=1.04+.10*a/dur+.25*e; sx=(1 if k%2 else -1)*420*e
     u,v=np.meshgrid((np.arange(W,dtype=np.float32)-720)/900,(np.arange(H,dtype=np.float32)-540)/900); q=(.90+.13*(u*u+v*v))/z
     im=cv2.remap(im,720+u*q*900+sx,540+v*q*900,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
     if e>.04: im=cv2.blur(im,(int(150*e)+1,1))
-    im=look(im); d=np.sqrt(u*u+v*v); im=im*np.clip(1.12-.55*d**3,0,1)[...,None]
+    im=look(im)*{28893:.62,52304:.68,52299:.72}.get(s[2],.9); d=np.sqrt(u*u+v*v); im=im*np.clip(1.12-.55*d**3,0,1)[...,None]
     if s[2]==4422:
         f=(1,.5,1,.8,.55,.35,.25,.2,.12,.08,.05)[min(10,int(a*30))]; m=cv2.resize(r.bolt(11,RI-170,0,RI-60,DI*.66),(W,H))+cv2.resize(r.bolt(5,RI+190,0,RI+250,DI*.60),(W,H))*(a>.06); im=im*(.8+.7*f)+f*(m+1.3*blur(m,20,4)+.5*blur(m,70,8))[...,None]*np.array([.75,.93,1.])
     if a<.07: im=im+.28*(1-a/.07)*ICE
@@ -150,7 +173,7 @@ def cut(t,k,s,a,dur):
     return over(im,TB) if TB is not None else im
 def tiles(t,t0):
     L=np.zeros((H,W,4),np.float32); Z=170
-    for j,(gx,gy,kk) in enumerate([(0,0,1),(0,1,0),(7,0,0),(7,1,2),(1,0,0),(0,3,4),(7,3,0),(6,0,5),(0,4,0),(7,4,1),(1,4,2),(6,4,0),(0,2,2),(7,2,0)]):
+    for j,(gx,gy,kk) in enumerate([(0,0,1),(0,1,0),(7,0,0),(7,1,2),(1,0,0),(0,3,4),(7,3,0),(6,0,5),(0,2,2),(7,2,0)]):
         if t<t0+j*.03: continue
         x0,y0=40+gx*Z,115+gy*Z
         if kk:

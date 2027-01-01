@@ -131,7 +131,7 @@ def starpoly(cx,cy,r,rot,n=9,seed=0,inner=.5):
     q=np.random.RandomState(seed); return np.array([[cx+math.cos(rot+i*math.pi/n)*r*(1 if i%2==0 else inner)*q.uniform(.85,1.12),cy+math.sin(rot+i*math.pi/n)*r*(1 if i%2==0 else inner)*q.uniform(.85,1.12)] for i in range(2*n)])
 def poly(im,pts,col,sh=4): cv2.fillPoly(im,[np.round(pts*16).astype(np.int32)],col,cv2.LINE_AA,sh)
 
-_g={}
+_g={}; WOBBLE=1
 def glyphs(word,font,size,col):
     key=(word,font,size,col)
     if key not in _g:
@@ -168,7 +168,7 @@ def text(t,front):
                 if an=='pop':
                     d=ts-(t0-.03+i*.018)
                     if d<0: continue
-                    e=back(d/.13+.35); sc*=.55+.45*e; rot=(1-e)*q[0]*25-3; py+=math.sin(i*1.7)*sz*.025
+                    e=back(d/.13+.35); sc*=.55+.45*e; rot=(1-e)*q[0]*25-3*WOBBLE; py+=math.sin(i*1.7)*sz*.025*WOBBLE
                 else:
                     ap=t0-.10+i*.20/n; sn=t0+.07+i*.16/n
                     if ts<ap-1e-6 : continue

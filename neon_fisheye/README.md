@@ -18,3 +18,6 @@ Spinning record, smaller undistorted performer, stock cutaways and sound design.
     python3 broll.py WORKDIR     # Mixkit clips + effects (free licence), not committed
     python3 sfx.py WORKDIR       # song + effects -> mix.wav
     python3 reel43.py WORKDIR out.mp4
+
+Lettering faces are not committed. Put them in `WORKDIR/type/`: `nauryz.ttf` (NauryzRedKeds), `mars.otf` (TD Mars),
+`chris.ttf` (Christopher Cyrillic), `marker.ttf` (Shantell Sans ExtraBold Italic, roughened into a brush in code).
