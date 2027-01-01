@@ -157,12 +157,14 @@ def main2(g,t):
 def sound(src,out):
     from scipy.io import wavfile
     from scipy.signal import butter,sosfilt
-    sr,a=wavfile.read(src);n=int(DUR/24*sr);x=a[:n].astype(float)/32768;r=np.random.default_rng(3);bp=lambda l,h,y:sosfilt(butter(2,[l,h],'bandpass',fs=sr,output='sos'),y);GAIN=.38   # громкость эффектов относительно первой версии (−8 дБ)
+    sr,a=wavfile.read(src);n=int(DUR/24*sr);x=a[:n].astype(float)/32768;r=np.random.default_rng(3);bp=lambda l,h,y:sosfilt(butter(2,[l,h],'bandpass',fs=sr,output='sos'),y);GAIN=.45   # общая громкость эффектов
     def add(y,t,g):i=max(0,int(t*sr));y=y[:n-i];x[i:i+len(y)]+=(y*g*GAIN)[:,None]
     def click():t=np.arange(int(.07*sr))/sr;return bp(900,7000,r.normal(size=len(t)))*(np.exp(-t*110)+.6*np.exp(-np.abs(t-.035)*260))
     def swish(d):t=np.linspace(0,1,int(d*sr));return bp(1800,7500,r.normal(size=len(t)))*np.sin(np.pi*t)**2
-    for c in CUTS:add(click(),c[1],.20);add(click(),c[2],.14);add(swish(.2),c[1]-.16,.05)
-    for s in sorted(HARD)[1:]:add(click(),s,.10)
+    from fx import FX
+    def thump():t=np.arange(int(.16*sr))/sr;return np.sin(2*np.pi*(95*t-130*t**2))*np.exp(-t*24)
+    for c in CUTS+FX:add(swish(.30),c[1]-.22,.17);add(click(),c[1],.20);add(thump(),c[1],.16);add(click(),c[2],.15)
+    for s in sorted(HARD)[1:]:add(swish(.24),s-.16,.11);add(click(),s,.15)
     f=int(.7*sr);x[-f:]*=np.linspace(1,0,f)[:,None];wavfile.write(out,sr,(np.clip(x,-.98,.98)*32767).astype(np.int16));print('peak',np.abs(x).max())
 if __name__=='__main__':
     E.D,O,a=sys.argv[1:4]
