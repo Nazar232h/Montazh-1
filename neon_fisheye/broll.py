@@ -3,7 +3,7 @@ import sys,os,urllib.request,subprocess as sp,concurrent.futures as cf
 WK=sys.argv[1]; H={"User-Agent":"Mozilla/5.0 (compatible; media-fetch/1.0)"}
 # id: start second. All carry Mixkit's "Stock Video Free License".
 V={5036:1,28893:1,4422:0,50951:2,1610:0,52304:1,2091:1,1706:1,2374:2.2,41180:.5,42048:5,3903:1,52299:1,4431:1,4449:1,28889:2,52312:1}
-A=[1491,1714,1492,1300,1279,1438,1432,702,704,711,710,709,703,705,701,1059,2908,1143,2782,2596,790,2358,2354,1329,275]
+A=[1491,1714,1492,1300,1279,1438,1432,702,704,711,710,709,703,705,701,1059,2908,1143,2782,2596,790,2358,2354,1329,275,2595,2594,772,2589,2198]
 def get(u,f):
     if not os.path.exists(f): open(f,'wb').write(urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=90).read())
 def v(i):

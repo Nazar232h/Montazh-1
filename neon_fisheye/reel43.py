@@ -167,7 +167,7 @@ def disc(t,k,s,a,dur,beat):
         # drifting fog hides where the bust ends
         fog=np.clip((V-.30)*2.0,0,1)*np.clip((samp(N1,xx*.9+t*120,yy*1.5+60)*1.3+samp(N2,xx*.7-t*90,yy+400)*.6-.62),0,1)
         pl=np.clip(.40+.62*l+rim*.6,0,1.1) if sil else np.clip(l*.96+rim*.9,0,1.15)
-        pm=(p*CM)[...,None]; gp=np.repeat(np.clip(l*.94+rim*.30,0,1)[...,None],3,2) if bw else grade(pl); sub[:]=sub*(1-pm)+gp*pm
+        LAST['p']=p*CM; pm=(p*CM)[...,None]; gp=np.repeat(np.clip(l*.94+rim*.30,0,1)[...,None],3,2) if bw else grade(pl); sub[:]=sub*(1-pm)+gp*pm
         hot=(rim*.55+fl*(1 if sil else .85)+p*np.clip(l-.8,0,1)*.7+(p*.2 if sil else 0))*CM
         bloom=(blur(hot,5)*.6+blur(hot,18,4)*.75+blur(hot,60,8)*(.9+.5*beat))[...,None]*tint
         light=((fl+fog*.50)*CM)[...,None]*(tint if bw else np.array([.66,.90,1.],np.float32))*.95+bloom*CM[...,None]; light=light*(.50 if bw else 1); sub[:]=1-(1-np.clip(sub,0,1))*(1-np.clip(light,0,1))
@@ -197,17 +197,25 @@ def tiles(t,t0):
         L[y0:y0+Z,x0:x0+Z,:3]=im; L[y0:y0+Z,x0:x0+Z,3]=1; q=np.random.RandomState(j+int(t*8)*50).uniform(-3,3,(4,2))
         cv2.polylines(L,[np.round((np.array([[x0,y0],[x0+Z,y0],[x0+Z,y0+Z],[x0,y0+Z]])+q)*16).astype(np.int32)],True,(1,1,1,1),4,cv2.LINE_AA,4)
     return L
+import dyn; LAST={}
+CUTS=[round(s[0]*FPS) for s in SH[1:]]
 def frame(fi):
     t=fi/FPS; k,s,t1=shot(t); a=t-s[0]; beat=max([math.exp(-(t-b)*9) for b in BEATS if b<=t]+[0])
+    LAST.clear(); alt=dyn.plan(fi)[1]
+    if alt and .95<t<19.6:
+        q=dyn.ALT[s[2][0]][dyn.word(fi)[0]%3]; s=(s[0],'d',q,s[3],*dyn.POSE[q],{})
     if s[1]=='f': full=cut(t,k,s,a,t1-s[0])
     elif s[1]=='y': full=np.ones((H,W,3),np.float32)*np.array(YEL,np.float32)/255
     else: full=disc(t,k,s,a,t1-s[0],beat)
     gw=blur(cv2.resize(full,(W//8,H//8),interpolation=cv2.INTER_AREA),9); full=full+.10*cv2.resize(gw,(W,H))*(s[1]!='y')
     if s[6].get('collage'): full=over(full,tiles(t,11.06))
+    pm=np.zeros((H,W),np.float32); pm[CY-DI//2:CY-DI//2+DI,CX-DI//2:CX-DI//2+DI]=LAST['p']; full=dyn.treat(np.clip(full,0,1),pm,fi,CUTS,beat if t>.3 else 0).astype(np.float32)
     if t>19.84:
         Y,X=np.ogrid[0:H,0:W]; full=full*np.clip((RO*1.3*max(0,1-(t-19.84)/.23)**1.4-np.sqrt((X-CX)**2+(Y-CY)**2))/4,0,1)[...,None].astype(np.float32)
     TF=r.text(t,1)
-    if TF is not None: full=over(full,TF)
+    if TF is not None:
+        if dyn.plan(fi)[0] in (dyn.neg,dyn.negr,dyn.redneg,dyn.sil,dyn.silr): full=full*(1-.75*np.clip(blur(TF[...,3],22,4)*1.5,0,1))[...,None]   # soft dimming keeps words legible over white looks
+        full=over(full,TF)
     g=np.random.RandomState(fi).normal(0,1,(H//2,W//2)).astype(np.float32); g=cv2.resize(g,(W,H)); lum=full.mean(2)
     full=full+(g*(.005+.026*np.clip(lum*3,0,1)*(1-.6*np.clip(lum,0,1))))[...,None]
     return (np.clip(full,0,1)*255+.5).astype(np.uint8)
