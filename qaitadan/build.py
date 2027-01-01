@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 cv2.setNumThreads(1)
 SRC, OUT = sys.argv[1:3]; WORK = sys.argv[3] if len(sys.argv) > 3 else '/tmp/qaitadan'
 W, H, FPS, DUR = 1080, 1440, 30, 23.1
-N = int(DUR*FPS); BG = (250, 249, 247); CY = 735
+N = int(DUR*FPS); BG = (250, 249, 247); CY = 520
 HERE = os.path.dirname(os.path.abspath(__file__))
 # (start on the beat, source time, moving footage?)
 CUTS = [(0, 22.30, 0), (1.15, 21.95, 0), (1.66, 16.40, 1), (3.65, 19.75, 0), (4.16, 9.90, 0), (4.67, 10.30, 0),
@@ -17,20 +17,21 @@ CUTS = [(0, 22.30, 0), (1.15, 21.95, 0), (1.66, 16.40, 1), (3.65, 19.75, 0), (4.
         (21.18, 0.95, 0), (21.66, 23.03, 0), (99, 0, 0)]
 font = lambda n, s: ImageFont.truetype(f'{HERE}/fonts/{n}.ttf', s)
 SC, MD, SB, BI = 'QaitadanScript', 'MontserratAlternates-Medium', 'MontserratAlternates-SemiBold', 'MontserratAlternates-BoldItalic'
-WHITE, RED, BLUE, PINK, YEL, CRIM = (255,255,255), (255,74,74), (28,62,140), (255,170,205), (255,222,120), (150,0,40)
+INK, RED, BLUE, PINK, OCH, CRIM = (52,44,44), (206,40,48), (28,62,140), (214,72,128), (205,120,20), (150,0,40)
+# all lyrics sit on the white paper under the photo
 # text, font, size, centre x, baseline y, colour, in, out, underline, tracking
-T = [('Қайтадан', SC, 210, 520, 200, CRIM, .05, 1.9, 0, 0), ('[Ninety One]', MD, 62, 690, 258, BLUE, .3, 1.9, 0, -3),
-     ('- білесің бе?', MD, 50, 540, 1046, WHITE, .5, 1.9, 0, -2),
-     ('Суынған', SC, 205, 395, 900, WHITE, 2.1, 9.0, 0, 0), ('жүректің', MD, 66, 872, 905, WHITE, 2.85, 9.0, 0, -3),
-     ('[ызғарын]', BI, 92, 560, 1000, RED, 4.1, 9.0, 0, -4),
-     ('Өз', MD, 78, 250, 830, WHITE, 10.1, 17.0, 0, -3), ('жүрегіммен', SC, 190, 560, 920, WHITE, 10.35, 17.0, 0, 0),
-     ('жылытамын', BI, 82, 620, 1012, YEL, 11.4, 17.0, 1, -3),
-     ('Ал сен', MD, 70, 290, 800, WHITE, 17.95, 21.95, 0, -3), ('жанымда', SC, 200, 510, 905, WHITE, 18.35, 21.95, 0, 0),
-     ('бол', MD, 70, 870, 925, WHITE, 18.95, 21.95, 0, -3), ('[жай ғана]', BI, 84, 560, 1010, PINK, 19.4, 21.95, 0, -4),
-     ('алаңдама', SC, 250, 540, 940, WHITE, 22.1, 99, 0, 0)]
+T = [('Қайтадан', SC, 230, 510, 1180, CRIM, .05, 1.9, 0, 0), ('[Ninety One]', MD, 66, 690, 1262, BLUE, .3, 1.9, 0, -3),
+     ('- білесің бе?', MD, 50, 540, 1350, INK, .5, 1.9, 0, -2),
+     ('Суынған', SC, 200, 365, 1165, CRIM, 2.1, 9.0, 0, 0), ('жүректің', MD, 68, 868, 1172, INK, 2.85, 9.0, 0, -3),
+     ('[ызғарын]', BI, 96, 580, 1290, BLUE, 4.1, 9.0, 0, -4),
+     ('Өз', MD, 80, 215, 1065, INK, 10.1, 17.0, 0, -3), ('жүрегіммен', SC, 205, 550, 1180, CRIM, 10.35, 17.0, 0, 0),
+     ('жылытамын', BI, 88, 620, 1300, OCH, 11.4, 17.0, 1, -3),
+     ('Ал сен', MD, 72, 270, 1050, INK, 17.95, 21.95, 0, -3), ('жанымда', SC, 215, 490, 1175, BLUE, 18.35, 21.95, 0, 0),
+     ('бол', MD, 72, 880, 1185, INK, 18.95, 21.95, 0, -3), ('[жай ғана]', BI, 90, 570, 1295, PINK, 19.4, 21.95, 0, -4),
+     ('алаңдама', SC, 265, 540, 1210, CRIM, 22.1, 99, 0, 0)]
 
 def sprite(t):
-    """word drawn on its own padded layer, with soft shadow for white-zone legibility"""
+    """word drawn on its own padded layer"""
     s, fn, size, cx, by, col, *_ , ul, tr = t; F = font(fn, size); P = 90
     w = int(F.getlength(s) + tr*len(s)) + 2*P; h = size*2 + 2*P; base = P + int(size*1.25)
     a = Image.new('L', (w, h), 0); d = ImageDraw.Draw(a)
@@ -40,9 +41,7 @@ def sprite(t):
     else: d.text((P, base), s, font=F, fill=255, anchor='ls')
     if ul: d.line((P, base+18, w-P, base+18), fill=255, width=5)
     A = np.asarray(a, np.float32)/255
-    dark = col in (CRIM, BLUE)
-    sh = np.zeros_like(A) if dark else np.clip(np.asarray(a.filter(ImageFilter.GaussianBlur(14)), np.float32)/255*1.0, 0, .6)
-    return A, sh, np.array(col, np.float32), cx-w//2, by-base
+    return A, np.array(col, np.float32), cx-w//2, by-base
 
 def frame_src(t): 
     return cv2.cvtColor(cv2.imread(f'{WORK}/f{min(int(round(t*30)), LAST):04d}.png'), cv2.COLOR_BGR2RGB)
@@ -60,32 +59,48 @@ def init(last):
 def render(n):
     t = n/FPS; i = max(k for k, c in enumerate(CUTS) if c[0] <= t + 1e-3); t0, ts, mov = CUTS[i]; u = t-t0
     im = frame_src(ts+u if mov else ts); x0, y0, x1, y1 = BOX[i]; im = im[y0:y1, x0:x1]
-    h, w = im.shape[:2]; ch = int(min(W*h/w, 1120)); top = CY-ch//2
-    if i == 0: top = 275
-    if top+ch > H: ch = H-top
-    # slow push plus a small punch on the beat
-    z = max(W/w, ch/h)*(1.012 + .018*u + .05*np.exp(-u*11)); sx = (i % 2*2-1)*.006*u*w*z
-    M = np.float32([[z, 0, W/2-w*z/2], [0, z, ch/2-h*z/2]])
-    M[0, 2] += np.clip(sx, -(w*z-W)/2, (w*z-W)/2)
-    card = cv2.warpAffine(im, M, (W, ch), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
-    # warm film grade, darker foot under the lyrics
-    x = card/255; lum = x.mean(2, keepdims=True); x = lum+(x-lum)*1.08; x = x*.95+.025
-    x = x*np.float32([1.03, 1.0, .965]); yy = (np.arange(ch)+top)[:, None, None]
-    x *= 1-.42*np.clip((yy-640)/420, 0, 1)
-    fr = np.full((H, W, 3), BG, np.float32); fr[top:top+ch] = np.clip(x*255, 0, 255); fr[top:top+ch] += GRAIN[n % 4][top:top+ch]
-    for (A, S, col, X, Y), d in zip(SPR, T):
+    h, w = im.shape[:2]
+    # landscape photos go edge to edge, squares and portraits become prints on the paper
+    cw = W if w/h > 1.3 else int(np.clip(860*w/h, 760, 960)); ch = int(min(cw*h/w, 860)); top, left = CY-ch//2, (W-cw)//2
+    rng = np.random.default_rng(n//2)                       # 15 fps projector wobble
+    z = max(cw/w, ch/h)*(1.02 + .016*u); jx, jy = rng.normal(0, .9, 2)
+    M = np.float32([[z, 0, cw/2-w*z/2+jx], [0, z, ch/2-h*z/2+jy]])
+    x = cv2.warpAffine(im, M, (cw, ch), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)/255
+    # old print: soft lens, halation, faded warm colour
+    x = cv2.GaussianBlur(x, (0, 0), 1.1)
+    sm = cv2.resize(x, (cw//8, ch//8), interpolation=cv2.INTER_AREA); glow = cv2.GaussianBlur(np.clip(sm-.45, 0, 1), (0, 0), 7)
+    x = 1-(1-np.clip(x, 0, 1))*(1-np.clip(cv2.resize(glow, (cw, ch))*np.float32([.75, .48, .3]), 0, 1))
+    lum = x.mean(2, keepdims=True); x = lum+(x-lum)*.76
+    x = np.float32([.135, .10, .095]) + x*np.float32([.865, .82, .72])
+    yy, xx = np.mgrid[-1:1:ch*1j, -1:1:cw*1j].astype(np.float32)
+    x *= (1-.30*np.clip((xx**2+yy**2)/2, 0, 1)**1.4)[..., None]
+    # light leak drifting along one edge
+    side = 1 if i % 2 else -1; leak = np.exp(-((xx-side*1.08)/.34)**2-((yy-.9*np.sin(t*.9+i))/.8)**2)*(.30+.08*np.sin(t*5))
+    x = 1-(1-np.clip(x, 0, 1))*(1-leak[..., None]*np.float32([1, .45, .12]))
+    x *= 1+rng.normal(0, .012)                              # exposure flicker
+    x += GRAIN[n % 4][:ch, :cw]*2.6/255
+    x += .55*np.exp(-u*16)*np.float32([1, .86, .66])*(i > 0)  # burnt frame at each splice
+    x8 = np.ascontiguousarray((np.clip(x, 0, 1)*255).astype(np.uint8))
+    for _ in range(rng.integers(1, 5)):                     # dust
+        p = (int(rng.integers(0, cw)), int(rng.integers(0, ch))); c = (236, 226, 208) if rng.random() < .7 else (40, 30, 28)
+        cv2.ellipse(x8, p, (int(rng.integers(1, 9)), 1), int(rng.integers(0, 180)), 0, 360, c, -1, cv2.LINE_AA)
+    if rng.random() < .25: q = int(rng.integers(0, cw)); cv2.line(x8, (q, 0), (q+2, ch), (225, 210, 190), 1, cv2.LINE_AA)
+    fr = np.full((H, W, 3), BG, np.float32); fr += GRAIN[n % 4]*.35
+    fr[top:top+ch, left:left+cw] = x8
+    for (A, col, X, Y), d in zip(SPR, T):
         a = min((t-d[6])/.2, (d[7]-t)/.25, 1)
         if a <= 0: continue
         a = a*a*(3-2*a); dy = int(round(22*(1-a))) if t < d[6]+.3 else 0
         hh, ww = A.shape; X0, Y0 = max(X, 0), max(Y+dy, 0); X1, Y1 = min(X+ww, W), min(Y+dy+hh, H)
         sl = np.s_[Y0-Y-dy:Y1-Y-dy, X0-X:X1-X]; reg = fr[Y0:Y1, X0:X1]
-        reg *= 1-S[sl][..., None]*a; al = A[sl][..., None]*a; reg *= 1-al; reg += al*col
+        al = A[sl][..., None]*a; reg *= 1-al; reg += al*col
+    k = np.clip(t/.35, 0, 1); fr = fr*k+np.float32(BG)*(1-k)   # opens from white
     return np.clip(fr, 0, 255).astype(np.uint8)
 
 def chunk(a):
     k, lo, hi = a; f = f'{WORK}/part{k:02d}.mp4'
     p = subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-',
-        '-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-threads','1','-crf','20','-preset','medium','-pix_fmt','yuv420p',
+        '-vf','scale=out_color_matrix=bt709:out_range=tv','-c:v','libx264','-threads','1','-crf','25','-preset','medium','-pix_fmt','yuv420p',
         '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',f], stdin=subprocess.PIPE)
     for n in range(lo, hi): p.stdin.write(render(n).tobytes())
     p.stdin.close(); assert p.wait() == 0
