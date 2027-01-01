@@ -61,7 +61,7 @@ def fnoise(seed,n=1024,o=6,base=4):
         u=(np.arange(n)+.5)/n*m+1.5; z+=cv2.remap(g,*[q.astype(np.float32) for q in np.meshgrid(u,u)],cv2.INTER_CUBIC)*.55**k
     z-=z.min(); return z/z.max()
 N1,N2=fnoise(1),fnoise(2,base=8)
-def samp(n,x,y): return cv2.remap(n,(x%1023).astype(np.float32),(y%1023).astype(np.float32),cv2.INTER_LINEAR)
+def samp(n,x,y): return cv2.remap(n,(x%1024).astype(np.float32),(y%1024).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_WRAP)
 GX=np.array([0,.18,.42,.68,.88,1]); GC=np.array([[3,6,16],[9,28,54],[34,92,138],[120,196,226],[214,242,252],[255,255,255]],float)/255
 LUT=np.stack([np.interp(np.linspace(0,1,1024),GX,GC[:,k]) for k in range(3)],1).astype(np.float32)
 def grade(l): return LUT[(np.clip(l,0,1)*1023).astype(np.int32)]

@@ -11,3 +11,10 @@
 
 Cuts: `SH`, lyrics: `LY`, lip-sync offsets: `LAG` in render.py. Needs numpy, opencv, pillow, onnxruntime, ffmpeg.
 Fonts (Inter, Shantell Sans) are SIL OFL, from Google Fonts.
+
+## 4:3 vinyl cut (`reel43.py`)
+Spinning record, smaller undistorted performer, stock cutaways and sound design. After the matting steps above:
+
+    python3 broll.py WORKDIR     # Mixkit clips + effects (free licence), not committed
+    python3 sfx.py WORKDIR       # song + effects -> mix.wav
+    python3 reel43.py WORKDIR out.mp4
