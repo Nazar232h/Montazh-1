@@ -11,3 +11,5 @@
 Шрифты: Great Vibes, Bad Script, Montserrat Alternates (лицензия OFL, `fonts/`).
 
 Полная версия (95 с): `NOTEXT=1 python3 full.py work outb all` — чистый слой, `captions.py work outb outt all` — динамика (`fx.py`) и титры, каждое слово на своём времени, `full.py work sound mix.wav` — звук с тихими эффектами.
+
+Отдельная партия (21 с, 3:4, кинетическая типографика): `python3 juzz.py work out all` и `python3 juzz.py work sound mix.wav`. Вырезанные фото и шрифты лежат в рабочей папке (`dj/`), в репозиторий не входят.
