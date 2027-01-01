@@ -46,6 +46,7 @@ def rows(R):
 def light(t):
     x=active(t);c=next((c for c in CUTS if c[1]-.02<=t<c[2]-.02),None);return (c is not None and c[0]=='card') or (x is not None and x[0]=='slice')
 SHADE=(1-.50*np.clip((yy-H*.62)/(H*.22),0,1)**1.3)[...,None].astype(np.float32)   # мягкое затемнение под текстом
+def full_bleed(im):return np.clip(cv2.resize(im[63:1011,88:1352],(W,H),interpolation=cv2.INTER_CUBIC).astype(np.float32),0,255)   # фото на весь кадр, без полей
 def remap(g):
     """склейки исходника сдвигаются на ближайшие полдоли (не больше 3 кадров)"""
     for h in HARD:
@@ -66,5 +67,5 @@ if __name__=='__main__':
     E.D,I,O,a=sys.argv[1:5];os.makedirs(O,exist_ok=True);fr=list(range(DUR)) if a=='all' else [int(x) for x in a.split(',')]
     if len(sys.argv)>5:s,r=map(int,sys.argv[5].split('/'));fr=fr[r::s]
     for g in fr:
-        t=g/24;x=active(t);ci=next((i for i,c in enumerate(CUTS) if c[1]-.02<=t<c[2]-.02),None);im=render(x,t) if x else cut2(ci,t) if ci is not None else cv2.cvtColor(cv2.imread(f'{I}/{remap(g):04d}.jpg'),cv2.COLOR_BGR2RGB).astype(np.float32)
+        t=g/24;x=active(t);ci=next((i for i,c in enumerate(CUTS) if c[1]-.02<=t<c[2]-.02),None);im=render(x,t) if x else cut2(ci,t) if ci is not None else full_bleed(cv2.cvtColor(cv2.imread(f'{I}/{remap(g):04d}.jpg'),cv2.COLOR_BGR2RGB))
         im=np.ascontiguousarray(move(np.float32(im),t))*max(0,min(1,(DUR/24-t)/.2));im=im if light(t) else im*SHADE;caption(im,t);cv2.imwrite(f'{O}/{g:04d}.jpg',cv2.cvtColor(np.clip(im,0,255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,95])
