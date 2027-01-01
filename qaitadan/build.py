@@ -20,8 +20,8 @@ SC, MD, SB, BI = 'QaitadanScript', 'MontserratAlternates-Medium', 'MontserratAlt
 INK, RED, BLUE, PINK, OCH, CRIM = (52,44,44), (206,40,48), (28,62,140), (214,72,128), (205,120,20), (150,0,40)
 # all lyrics sit on the white paper under the photo
 # text, font, size, centre x, baseline y, colour, in, out, underline, tracking
-T = [('Қайтадан', SC, 230, 510, 1180, CRIM, .05, 1.9, 0, 0), ('[Ninety One]', MD, 66, 690, 1262, BLUE, .3, 1.9, 0, -3),
-     ('- білесің бе?', MD, 50, 540, 1350, INK, .5, 1.9, 0, -2),
+T = [('Ностальгияны', SC, 179, 540, 1150, CRIM, -9, 1.9, 0, 0), ('[сезін]', BI, 104, 640, 1275, BLUE, -9, 1.9, 0, 0),   # carried over from intro.py
+     ('- білесің бе?', MD, 50, 540, 1375, INK, .5, 1.9, 0, -2),
      ('Суынған', SC, 200, 365, 1165, CRIM, 2.1, 9.0, 0, 0), ('жүректің', MD, 68, 868, 1172, INK, 2.85, 9.0, 0, -3),
      ('[ызғарын]', BI, 96, 580, 1290, BLUE, 4.1, 9.0, 0, -4),
      ('Өз', MD, 80, 215, 1065, INK, 10.1, 17.0, 0, -3), ('жүрегіммен', SC, 205, 550, 1180, CRIM, 10.35, 17.0, 0, 0),
@@ -79,7 +79,7 @@ def render(n):
     x = 1-(1-np.clip(x, 0, 1))*(1-leak[..., None]*np.float32([1, .45, .12]))
     x *= 1+rng.normal(0, .012)                              # exposure flicker
     x += GRAIN[n % 4][:ch, :cw]*2.6/255
-    x += .55*np.exp(-u*16)*np.float32([1, .86, .66])*(i > 0)  # burnt frame at each splice
+    x += .55*np.exp(-u*16)*np.float32([1, .86, .66])  # burnt frame at each splice
     x8 = np.ascontiguousarray((np.clip(x, 0, 1)*255).astype(np.uint8))
     for _ in range(rng.integers(1, 5)):                     # dust
         p = (int(rng.integers(0, cw)), int(rng.integers(0, ch))); c = (236, 226, 208) if rng.random() < .7 else (40, 30, 28)
@@ -94,7 +94,6 @@ def render(n):
         hh, ww = A.shape; X0, Y0 = max(X, 0), max(Y+dy, 0); X1, Y1 = min(X+ww, W), min(Y+dy+hh, H)
         sl = np.s_[Y0-Y-dy:Y1-Y-dy, X0-X:X1-X]; reg = fr[Y0:Y1, X0:X1]
         al = A[sl][..., None]*a; reg *= 1-al; reg += al*col
-    k = np.clip(t/.35, 0, 1); fr = fr*k+np.float32(BG)*(1-k)   # opens from white
     return np.clip(fr, 0, 255).astype(np.uint8)
 
 def chunk(a):
