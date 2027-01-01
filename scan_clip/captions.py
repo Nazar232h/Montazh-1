@@ -1,6 +1,6 @@
 """python3 captions.py <рабочая папка> <чистые кадры> <выход> <all | n,n> [доли/номер] — динамика и титры по словам песни.
 Каждое слово стоит на своём времени (выравнивание по отделённому вокалу). Правка текста — CH, V1, V2."""
-import sys,os;sys.dont_write_bytecode=True
+import sys,os;sys.dont_write_bytecode=True;os.environ['NOTEXT']='1'
 from fx import *
 LEAD=.07;U=1.7772                           # слово появляется чуть раньше звука; круг припева, с
 G=[]                                        # (начало, конец, [строка=[(t,слово,шрифт,кегль,цвет)]])
@@ -45,8 +45,16 @@ def rows(R):
     return o
 def light(t):
     x=active(t);c=next((c for c in CUTS if c[1]-.02<=t<c[2]-.02),None);return (c is not None and c[0]=='card') or (x is not None and x[0]=='slice')
+SHADE=(1-.50*np.clip((yy-H*.62)/(H*.22),0,1)**1.3)[...,None].astype(np.float32)   # мягкое затемнение под текстом
+def remap(g):
+    """склейки исходника сдвигаются на ближайшие полдоли (не больше 3 кадров)"""
+    for h in HARD:
+        f=2*int(np.ceil(h*12-1e-6));s=int(round(snap(h)*24))
+        if h>0 and f<=g<s:return f-1
+        if h>0 and s<=g<f:return f
+    return g
 def caption(im,t):
-    lt=light(t);top=(seg(t)[3]=='ring' and not active(t)) or any(c[0]=='card' and c[1]-.02<=t<c[2]-.02 for c in CUTS);fade=max(0,min(1,(DUR/24-t)/.2));t2=t+LEAD
+    lt=light(t);top=False;fade=max(0,min(1,(DUR/24-t)/.2));t2=t+LEAD
     for a,b,R in G:
         if not a<=t2<b:continue
         L=rows(R);one=len(R)==1;Y=175 if top else 865
@@ -58,5 +66,5 @@ if __name__=='__main__':
     E.D,I,O,a=sys.argv[1:5];os.makedirs(O,exist_ok=True);fr=list(range(DUR)) if a=='all' else [int(x) for x in a.split(',')]
     if len(sys.argv)>5:s,r=map(int,sys.argv[5].split('/'));fr=fr[r::s]
     for g in fr:
-        t=g/24;x=active(t);im=render(x,t) if x else cv2.cvtColor(cv2.imread(f'{I}/{g:04d}.jpg'),cv2.COLOR_BGR2RGB).astype(np.float32)
-        im=np.ascontiguousarray(move(np.float32(im),t))*max(0,min(1,(DUR/24-t)/.2));caption(im,t);cv2.imwrite(f'{O}/{g:04d}.jpg',cv2.cvtColor(np.clip(im,0,255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,95])
+        t=g/24;x=active(t);ci=next((i for i,c in enumerate(CUTS) if c[1]-.02<=t<c[2]-.02),None);im=render(x,t) if x else cut2(ci,t) if ci is not None else cv2.cvtColor(cv2.imread(f'{I}/{remap(g):04d}.jpg'),cv2.COLOR_BGR2RGB).astype(np.float32)
+        im=np.ascontiguousarray(move(np.float32(im),t))*max(0,min(1,(DUR/24-t)/.2));im=im if light(t) else im*SHADE;caption(im,t);cv2.imwrite(f'{O}/{g:04d}.jpg',cv2.cvtColor(np.clip(im,0,255).astype(np.uint8),cv2.COLOR_RGB2BGR),[1,95])

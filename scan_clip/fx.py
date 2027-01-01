@@ -8,28 +8,20 @@ def _tex():
 _cx={}
 TEX=_tex();BGS=[(206,24,30),(226,96,22),(18,24,30)]
 POOL=[251,433,541,891,1201,1515,1641,1763,1801,2113,1327,1477,1891]
-FACE={1641:[(405,320,277),(367,320,277),(361,310,277),(385,289,277),(429,263,277)],1593:[(396,335,281),(411,306,281),(406,284,281),(382,270,281),(347,264,281)],1763:[(677,219,248),(773,230,248),(777,227,248),(690,210,248),(549,186,248)],1515:[(800,232,293),(722,241,293),(625,235,293),(529,214,293),(460,200,293)],455:[(560,253,319),(616,251,319),(611,255,319),(544,265,319),(441,277,319)],1891:[(450,229,263),(463,237,263),(472,239,263),(479,236,263),(483,229,263)],2113:[(446,210,224),(447,254,224),(449,272,224),(451,264,224),(454,238,224)]}   # центр и высота лица в исходнике: кадры 0, 6, 12, 18, 23
-# вид, время, доли бита, исходный кадр, центр, параметр
-FX=[(k,sn(t),sn(t)+BEAT*n,f,c,p) for k,t,n,f,c,p in[
- ('slice',5.5,2,(1641,1593,1763),.50,0),('sil',8.45,1.5,1641,.40,0),('trail',12.3,2,1763,.50,0),('burst',14.6,1,4,.5,0),('slice',19.4,2,(1515,455,1891),.50,1),('sil',26.3,2,621,.47,1),
- ('trail',29.5,2,1327,.50,1),('burst',32.7,1,2,.5,0),('slice',35.3,2,(2113,1515,1763),.50,2),('water',37.2,1.5,901,.50,0),('sil',43.1,2,1031,.52,2),('burst',47.1,1,12,.5,0),('trail',51.0,2,1601,.50,2),
- ('slice',55.4,2,(1763,1641,1515),.50,1),('sil',60.5,2,1601,.42,0),('slice',65.6,2,(1641,455,2113),.50,2),('trail',68.3,1.5,1641,.50,0),('sil',73.4,2,1751,.52,1),
- ('burst',75.3,1,3,.5,0),('water',76.6,1.2,1841,.50,0),('slice',81.5,2,(1593,1515,1891),.50,0),('sil',84.1,2,1641,.40,2),('trail',88.2,2,2117,.50,1),('sil',92.6,1.5,1581,.45,0)]]
-FX=[x for x in FX if not any(x[1]<c[2]+.15 and x[2]>c[1]-.15 for c in CUTS)]
-def clean(m,sg=6):
-    """ровный контур: закрыть дырки, убрать рваные края"""
-    b=cv2.morphologyEx((m>.5).astype(np.uint8),cv2.MORPH_CLOSE,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(31,31)));b=cv2.morphologyEx(b,cv2.MORPH_OPEN,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(13,13)));c,_=cv2.findContours(b,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)
-    if not c:return m
-    k=np.zeros(m.shape,np.uint8);cv2.drawContours(k,[max(c,key=cv2.contourArea)] if sg==3 else c,-1,255,-1);return np.clip((cv2.GaussianBlur(k.astype(np.float32)/255,(0,0),sg)-.5)*sg*.9+.5,0,1)
+FACE={1641:[(420,319,274),(356,321,274),(363,307,274),(394,292,274),(402,292,274),(342,320,274)],1593:[(400,330,282),(408,310,282),(407,285,282),(382,264,282),(322,256,282),(212,270,282)],1743:[(813,245,256),(707,214,256),(674,220,256),(678,200,256),(740,215,256),(782,235,256)],1515:[(827,223,298),(735,245,298),(600,228,298),(440,193,298),(277,160,298),(129,147,298)],1891:[(446,224,253),(465,241,253),(474,241,253),(475,230,253),(469,214,253),(458,198,253)],2105:[(456,278,226),(449,233,226),(446,240,226),(447,266,226),(450,276,226),(454,236,226)]}   # центр и высота лица в исходнике: кадры 0, 6 … 30
+# вид, номер такта, исходный кадр, центр, параметр; каждая длится ровно такт
+FX=[(k,PH0+BAR*n,PH0+BAR*(n+1),f,c,p) for k,n,f,c,p in[
+ ('slice',6,(1641,1593,1743),.5,0),('sil',10,1641,.40,1),('slice',20,(2105,1515,1743),.5,2),('trail',29,1595,.50,0),('slice',31,(1743,1641,1515),.5,1),
+ ('sil',40,1747,.64,0),('slice',43,(1593,1515,1891),.5,0),('sil',47,1595,.42,2),('trail',51,2105,.50,1)]]
 def bw(l,hi=1.25):return np.clip((l-.10)*hi*1.1,0,1)
 def cut(n,cx,z):return np.clip(sp(load(n,cx,z,.58))*1.15,0,1),crop(clean(big(n,.95)[0],4),cx,z)
 def card(im,rg):return (im+rg.normal(size=(H//2,W//2)).repeat(2,0).repeat(2,1)[...,None]*4)*(CARD[...,None]/255.)+6*(1-CARD[...,None]/255.)
 def render(x,t):
-    k,a,b,n0,cx,p=x;j=int(round((t-a)*24));u=(t-a)/(b-a);rg=np.random.default_rng(int(t*24)+9);o=(j//2)*2;n=0 if k=="slice" else min(n0+o,2285)
+    k,a,b,n0,cx,p=x;bt=int((t-a+.02)/BEAT);j=int(round((t-a)*24)*SLOW);u=(t-a)/(b-a);rg=np.random.default_rng(int(t*24)+9);o=(j//2)*2;n=0 if k=="slice" else min(n0+o,2285)
     if k=='slice':     # три ровные панели — три разных человека, лица одного размера
-        im=np.full((H,W,3),(250,247,238),np.float32);gp=10;w=(W-2*gp)//3;e=(1-min(1,u*5))**3;C=((238,236,230),(182,229,210),(246,226,150),(246,190,212))
+        im=np.full((H,W,3),(250,247,238),np.float32);gp=10;w=(W-2*gp)//3;e=(1-min(1,u*4))**3;C=((238,236,230),(182,229,210),(246,226,150),(246,190,212))
         for i,n1 in enumerate(n0):
-            K=FACE[n1];fx,fy,fh=(float(np.interp(o,(0,6,12,18,23),[v[c] for v in K])) for c in range(3));z=max(1.86,530/fh)*(1+.02*u);x0=i*(w+gp);M=np.float32([[z,0,w/2-fx*z],[0,z,np.clip(470-fy*z,H-592*z,0)]]);n2=n1+o
+            K=FACE[n1];fx,fy,fh=(float(np.interp(o,(0,6,12,18,24,30),[v[c] for v in K])) for c in range(3));z=max(1.86,530/fh)*(1+.02*u);x0=i*(w+gp);M=np.float32([[z,0,w/2-fx*z],[0,z,np.clip(470-fy*z,H-592*z,0)]]);n2=n1+o
             l=(cv2.warpAffine(rd(n2),M,(w,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).clip(0,1))**.58;l=np.clip(sp(l)*1.15,0,1);m=cv2.warpAffine(clean(big(n2,.95)[0],3),M,(w,H),borderMode=cv2.BORDER_REPLICATE)[...,None]
             c=gmap(l,[(0,(16,18,22)),(.5,(128,120,112)),(1,(252,246,232))]);pn=np.float32(C[(p+i)%4])*(1-m)+c*m;dy=int(H*.35*e)*(1,-1,1)[i]
             if dy>0:im[dy:,x0:x0+w]=pn[:H-dy]
@@ -38,7 +30,7 @@ def render(x,t):
     elif k=='sil':     # силуэт, внутри которого меняется фактура
         m=crop(clean(big(n,.95)[0],4),cx,1.05+.08*u)[...,None];im=np.ones((H,W,3),np.float32)*np.float32(BGS[p]);im*=(.82+.3*TEX[0][...,:1]/255.);r=np.hypot(xx-W*.5,yy-H*.36);R=300+40*u
         im+=np.float32([255,190,90])*np.clip(1-np.abs(r-R)/70,0,1)[...,None]**2*.9;im*=np.clip((r-R)/3+.5,0.03,1)[...,None]
-        T=np.roll(TEX[(j//7+p*2)%6],(j*4,j*2),(0,1));l=lum(load(n,cx,1.05+.08*u,.55));im=im*(1-m)+(T*(.50+.75*l[...,None]))*m
+        T=np.roll(TEX[(bt+p*2)%6],(j*4,j*2),(0,1));l=lum(load(n,cx,1.05+.08*u,.55));im=im*(1-m)+(T*(.50+.75*l[...,None]))*m
     elif k=='trail':   # шлейф из прошлых кадров
         im=np.ones((H,W,3),np.float32)*np.float32([10,22,28])*(1.3-.5*RAD[...,None]);l0,m0=cut(n,cx,1.0);P=((246,40,86),(247,209,70),(28,190,222))
         for h in(3,2,1):
@@ -56,11 +48,8 @@ def render(x,t):
     return card(im,rg)
 SEC=[(0,15.3),(44.1,58.6),(79.8,95.2)]
 def move(im,t):
-    """лёгкий толчок на долях и короткий смаз на склейках; на трёх панелях и карточках камера стоит"""
+    """едва заметный вдох камеры на сильную долю; на панелях и карточках камера стоит"""
     x=active(t)
     if x and x[0]=='slice':return im
-    q=(t-PH0)/BEAT;ch=any(a<=t<b for a,b in SEC);d=np.exp(-(q%1)*5);z=1+(.018 if ch and int(q)%2 else .008)*d;dx=0;w=0;c=min(HARD,key=lambda h:abs(h-t));v=t-c
-    if c>0 and not x and -.05<v<.09:w=int(34*(1-abs(v)/.09));dx=v*160*(1 if int(c*7)%2 else -1)
-    M=cv2.getRotationMatrix2D((W/2,H/2),0,z+abs(dx)*2/W);M[:,2]+=(dx,0);im=cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
-    return cv2.blur(im,(w,1)) if w>6 else im
+    q=(t-PH0)/BEAT/2;z=1+.012*np.exp(-(q%1)*4);M=cv2.getRotationMatrix2D((W/2,H/2),0,z);return cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
 def active(t):return next((x for x in FX if x[1]-.02<=t<x[2]-.02),None)
