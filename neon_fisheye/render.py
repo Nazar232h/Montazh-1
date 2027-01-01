@@ -5,7 +5,7 @@ from PIL import Image,ImageDraw,ImageFont
 cv2.setNumThreads(1)
 HERE=os.path.dirname(os.path.abspath(__file__)); WK=sys.argv[1]
 W,H,FPS=1080,1920,30; D=1064; R=D/2; CX,CY=W//2,H//2; END=20.1
-LAG={'a':1.57,'b':2.53}                       # source time = song time + lag (lip-sync)
+LAG={'a':1.57,'b':2.53,'c':-.79,'d':-.84}                       # source time = song time + lag (lip-sync)
 YEL,WHT,RED,BLU,BLK=(250,209,30),(255,255,255),(214,10,22),(20,30,235),(8,8,10)
 BEATS=[.06+.4405*i for i in range(50)]
 
@@ -70,9 +70,10 @@ ICE=np.array([.42,.80,1.],np.float32)
 def src(c,t):
     i=int(round((t+LAG[c])*30000/1001))+1; n=len(HEAD[c]); i=min(max(i,1),n)
     f=cv2.imread(f'{WK}/fr/{c}_{i:04d}.jpg')[...,::-1]; p=cv2.imread(f'{WK}/fr/{c}p_{i:04d}.png',0); return f,p,HEAD[c][i-1]
+CLIPS=[c for c in 'abcd' if os.path.exists(f'{WK}/fr/{c}p_0001.png')]
 def heads():
     out={}
-    for c in 'ab':
+    for c in CLIPS:
         v=[];k=1
         while os.path.exists(f'{WK}/fr/{c}p_{k:04d}.png'):
             p=cv2.resize(cv2.imread(f'{WK}/fr/{c}p_{k:04d}.png',0),(320,240),interpolation=cv2.INTER_AREA)>128

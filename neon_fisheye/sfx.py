@@ -27,7 +27,7 @@ for k,s in enumerate(E.SH):
     elif kd=='c': fx(1491,t+.02,-1,1.0); w+=1
     elif kd=='y': fx(2908,t,-5,.6)
     else:
-        fx(1492,t+.02,-4,.7,rate=.9)
+        fx(1492,t+.02,-10 if E.SH[k-1][1]=='d' else -4,.7,rate=.9)
 for a,b,ws in E.r.LY:                                    # letters ticking in, then snapping together
     for (t,word,*_,an) in ws:
         if an=='fly':

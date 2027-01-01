@@ -10,23 +10,25 @@ th=math.radians(56); FS=np.tan(np.minimum(RR,1.02)*th)/math.tan(th)/np.maximum(R
 CM=np.clip((.992-RR)*RI/2,0,1); VIG=np.clip(1.06-.5*np.clip(RR,0,1)**5,0,1)
 r.W,r.H,r.D,r.R=W,H,DI,RI
 # t0, kind, clip, background, height of source frame on screen(px), roll, extras.  kind: d=disc performer, f=full cutaway, c=cutaway on the disc, y=colour card
-SH=[(0,'f',5036,0,0,0,{}),(.38,'d','a','storm',560,0,{}),(.88,'d','b','v1610',600,15,{}),
- (1.29,'d','a','storm',610,0,{'star':(RED,.42,-.30,.60)}),(1.93,'f',4422,0,0,0,{}),
- (2.29,'d','b','v50951',580,16,{}),(2.54,'f',28893,0,0,0,{}),(3.05,'d','a','burst',600,0,{}),
- (3.71,'d','b','moon',600,14,{'star':(BLU,-.45,-.25,.62)}),(4.04,'d','b','moon',680,16,{'star':(BLU,-.45,-.25,.62)}),(4.36,'c',50951,0,0,0,{}),
- (4.67,'d','a','burst',610,0,{'sil':1}),(5.29,'f',1610,0,0,0,{}),(5.70,'d','a','v50951',560,0,{}),
- (6.04,'d','b','storm',600,16,{}),(6.25,'f',52304,0,0,0,{}),(6.60,'d','a','v52312',600,0,{}),
- (6.96,'d','a','moon',580,0,{}),(7.25,'c',2091,0,0,0,{}),(7.70,'d','b','v3903',610,15,{'star':(RED,.48,.20,.5)}),
+# clips a,b = neon look; c,d = black-and-white look. Two letters = a pair, three = a trio on the disc
+S1={'star':(RED,.42,-.30,.60)}; S2={'star':(BLU,-.45,-.25,.62)}
+SH=[(0,'f',5036,0,0,0,{}),(.38,'d','a','storm',560,0,{}),(.88,'d','d','v50951',600,7,{}),
+ (1.29,'d','a','storm',610,0,S1),(1.62,'d','c','v1610',640,0,{}),(1.95,'f',4422,0,0,0,{}),
+ (2.29,'d','d','v50951',620,7,{}),(2.54,'f',28893,0,0,0,{}),(3.05,'d','c','burst',640,0,{}),(3.40,'d','a','burst',600,0,{}),
+ (3.71,'d','b','moon',600,14,S2),(4.04,'d','ddd','v50951',560,7,{}),(4.36,'c',50951,0,0,0,{}),
+ (4.67,'d','a','burst',610,0,{'sil':1}),(4.98,'d','c','storm',660,0,{}),(5.29,'f',1610,0,0,0,{}),(5.70,'d','d','v1610',620,7,{}),
+ (6.04,'d','b','storm',600,16,{}),(6.25,'f',52304,0,0,0,{}),(6.60,'d','c','v52312',650,0,{}),
+ (6.96,'d','d','v50951',610,7,{}),(7.25,'c',2091,0,0,0,{}),(7.70,'d','ccc','v1610',580,0,{}),(8.05,'d','b','v3903',610,15,{'star':(RED,.48,.20,.5)}),
  (8.40,'d','a','burst',610,0,{'sil':1}),(8.80,'f',1706,0,0,0,{}),
- (9.17,'d','b','storm',590,16,{}),(9.75,'d','a','v1610',620,0,{'star':(BLU,.42,-.25,.62)}),(10.17,'y',0,0,0,0,{}),(10.42,'d','b','burst',600,15,{}),
- (10.66,'f',2374,0,0,0,{}),(11.06,'d','a','v50951',600,0,{'collage':1}),
- (11.71,'f',41180,0,0,0,{}),(12.20,'d','b','moon',620,16,{}),(12.50,'d','a','v50951',640,0,{}),
- (13.12,'f',42048,0,0,0,{}),(13.50,'d','b','v1610',600,15,{}),
- (14.04,'d','ab','storm',560,0,{}),(14.88,'d','ba','burst',580,0,{}),
- (15.46,'d','b','storm',600,15,{'card':BLU}),(15.90,'c',3903,0,0,0,{}),(16.33,'d','a','moon',600,0,{}),
- (16.50,'d','a','v1610',620,0,{}),(16.88,'f',52299,0,0,0,{}),(17.25,'d','b','v52312',610,16,{}),
- (17.62,'f',4431,0,0,0,{}),(18.12,'f',4449,0,0,0,{}),(18.42,'d','b','storm',600,15,{}),
- (18.72,'d','a','v3903',600,0,{}),(18.96,'f',28889,0,0,0,{}),(19.38,'d','a','burst',620,0,{'sil':1})]
+ (9.17,'d','d','storm',610,7,{}),(9.52,'d','c','v50951',650,0,{}),(9.85,'d','a','v1610',620,0,{'star':(BLU,.42,-.25,.62)}),(10.17,'y',0,0,0,0,{}),(10.42,'d','cd','burst',580,0,{}),
+ (10.66,'f',2374,0,0,0,{}),(11.06,'d','a','v50951',600,0,{'collage':1}),(11.38,'d','c','v50951',640,0,{'collage':2}),
+ (11.71,'f',41180,0,0,0,{}),(12.16,'d','d','v1610',630,7,{}),(12.50,'d','a','v50951',640,0,{}),(12.82,'d','c','v1610',660,0,{}),
+ (13.12,'f',42048,0,0,0,{}),(13.50,'d','ddd','storm',560,7,{}),(13.78,'d','b','v1610',600,15,{}),
+ (14.04,'d','ab','storm',560,0,{}),(14.46,'d','cd','v50951',590,0,{}),(14.88,'d','dc','burst',590,0,{}),(15.17,'d','ba','burst',580,0,{}),
+ (15.46,'d','c','storm',650,0,{}),(15.90,'c',3903,0,0,0,{}),(16.18,'d','d','v50951',620,7,{}),
+ (16.50,'d','a','v1610',620,0,{}),(16.88,'f',52299,0,0,0,{}),(17.22,'d','ccc','v52312',590,0,{}),
+ (17.62,'f',4431,0,0,0,{}),(18.12,'f',4449,0,0,0,{}),(18.40,'d','d','storm',620,7,{}),
+ (18.72,'d','c','v3903',650,0,{}),(18.96,'f',28889,0,0,0,{}),(19.38,'d','a','burst',620,0,{'sil':1}),(19.66,'d','ccc','burst',600,0,{})]
 # lettering: four faces mixed (WORKDIR/type/): N NauryzRedKeds, M TD Mars, C Christopher, K brush marker. No outlines anywhere.
 N,M,C,K='nauryz.ttf','mars.otf','chris.ttf','marker.ttf'
 _f={}; _g={}
@@ -100,14 +102,17 @@ def look(im):
     l=im@np.array([.40,.42,.18],np.float32); s=l[::8,::8]; lo,hi=np.percentile(s,2),np.percentile(s,99.2); l=np.clip((l-lo)/max(.25,hi-lo),0,1)
     l=np.clip(l+.5*(l-blur(l,30,8)),0,1)**1.25; hot=np.clip(l-.62,0,1)*1.6; g=grade(l*.93)
     return 1-(1-g)*(1-np.clip((blur(hot,14,4)*.5+blur(hot,60,8)*.6)[...,None]*ICE,0,1))
+def mono(x): return np.repeat(x.mean(2,keepdims=True),3,2)
 def person(c,t,h,roll,dx,flip,ph,zoom):
     """plain (undistorted) placement; frame edges melt away so the small bust never shows a hard crop"""
     f,p,(hx,hy)=src(c,t); k=960/(h*.90*zoom); a=math.radians(ph); x,y=U*RI,V*RI; x,y=x*math.cos(a)+y*math.sin(a),-x*math.sin(a)+y*math.cos(a)
-    x=(x-dx*RI)*(-1 if flip else 1); y=y-.05*RI; b=math.radians(roll); mx=hx+k*(x*math.cos(b)-y*math.sin(b)); my=hy+30+k*(x*math.sin(b)+y*math.cos(b))
+    x=(x-dx*RI)*(-1 if flip else 1); drop=(float(np.clip(1.02*RI*math.sqrt(1-dx*dx*.8)-((927-hy)/k+.05*RI),0,.26*RI)) if c in 'cd' else 0); y=y-.05*RI-drop; b=math.radians(roll); mx=hx+k*(x*math.cos(b)-y*math.sin(b)); my=hy+30+k*(x*math.sin(b)+y*math.cos(b))
     f=cv2.GaussianBlur(f,(0,0),.55*k/1.6); f=cv2.remap(f,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).astype(np.float32)/255
     p=cv2.remap(p,mx,my,cv2.INTER_LINEAR).astype(np.float32)/255; p=np.clip((p-.12)/.8,0,1)
     sm=lambda v:np.clip(v,0,1)**2*(3-2*np.clip(v,0,1)); fd=sm((957-my)/90)*sm((mx-4)/110)*sm((1276-mx)/110); p=p*fd
-    l=f@np.array([.42,.43,.15],np.float32); l=np.clip((l-.04)/.60,0,1)**.95; l=np.clip(l+.5*(l-blur(l,14,2)),0,1); return np.clip(l+.6*(l-blur(l,1.6)),0,1),p,fd
+    if c in 'cd': l=f@np.array([.22,.70,.08],np.float32); l=np.clip((l-.035)/(.56 if c=='c' else .52),0,1)**.95   # red light: green channel keeps the hoodie black, face bright
+    else: l=f@np.array([.42,.43,.15],np.float32); l=np.clip((l-.04)/.60,0,1)**.95
+    l=np.clip(l+.5*(l-blur(l,14,2)),0,1); return np.clip(l+.6*(l-blur(l,1.6)),0,1),p,fd
 def disc(t,k,s,a,dur,beat):
     _,kind,c,bg,h,roll,ex=s; w,ph=spin(t); w0,p0=spin(max(0,t-1/FPS)) if a>1/FPS else (w,ph); om=(w+ph)-(w0+p0); ang=w+ph
     R_=math.radians(ang); ca,sa=math.cos(R_),math.sin(R_); zoom=1+.04*a/dur
@@ -138,13 +143,20 @@ def disc(t,k,s,a,dur,beat):
     for wd,cl in ((20,(.02,.03,.06)),(12,(.55,.78,.90)),(4,(.95,1.,1.))): cv2.polylines(full,[np.round(pts*16).astype(np.int32)],False,cl,wd,cv2.LINE_AA,4)
     cv2.circle(full,(1372,96),44,(.05,.09,.16),-1,cv2.LINE_AA); cv2.circle(full,(1372,96),44,(.55,.78,.90),4,cv2.LINE_AA); cv2.circle(full,(1372,96),14,tuple(x/255 for x in RED),-1,cv2.LINE_AA)
     d=pts[3]-pts[2]; d=d/np.linalg.norm(d); nrm=np.array([-d[1],d[0]]); hd=np.array([pts[2]+nrm*15,pts[2]-nrm*15,pts[3]-nrm*12+d*8,pts[3]+nrm*12+d*8]); poly(full,hd,(.98,.82,.12))
+    bw=kind=='d' and c[0] in 'cd'
+    if bw: full=mono(full); sub=full[iy:iy+DI,ix:ix+DI]; sub[:]=sub*(1-.45*CM[...,None]); full=full*.9; sub=full[iy:iy+DI,ix:ix+DI]
+    tint=np.ones(3,np.float32) if bw else ICE
     TB=r.text(t,0)
     if TB is not None: full=over(full,TB); sub=full[iy:iy+DI,ix:ix+DI]
     if kind=='d':
         sway=3*math.sin(t*2.1)
-        if len(c)==2:
-            l1,p1,f1=person(c[0],t,h,15 if c[0]=='b' else 0,-.40,False,ph+sway,zoom); l2,p2,f2=person(c[1],t,h,15 if c[1]=='b' else 0,.40,True,ph+sway,zoom)
-            p=p1+p2*(1-p1); l=np.where(p1>.5,l1,l2); fd=np.where(U<0,f1,f2)
+        if len(c)>1:
+            RL={'b':15,'d':7}; pl_=[(c[1],.40,True,1.),(c[0],-.40,False,1.)] if len(c)==2 else [(c[0],-.52,False,.80),(c[2],.52,True,.80),(c[1],0,False,1.05)]
+            l=p=None
+            for cc,dx,fl_,sc in pl_:       # back to front
+                l1,p1,f1=person(cc,t,h*sc,RL.get(cc,0),dx,fl_,ph+sway,zoom)
+                if l is None: l,p,fd=l1,p1,f1
+                else: l=l*(1-p1)+l1*p1; edge=blur(p1,9)*(1-p1); l=l*(1-.7*edge); fd=np.maximum(fd*(p>.02),f1*(p1>.02)); fd=np.where(np.maximum(p,p1)>.02,fd,np.maximum(f1,0)); p=p1+p*(1-p1)
         else: l,p,fd=person(c,t,h,roll,0,False,ph+sway,zoom)
         sil=ex.get('sil',0); nz=samp(N2,xx*1.3+40*math.sin(t*3),yy*1.3+t*520); n3=samp(N1,xx*2.6+300,yy*1.8+t*760)
         rim=p*np.clip(1-blur(p,7),0,1)*2.4*(.55+.9*nz); hd=DI//2; sm=cv2.resize(p,(hd,hd),interpolation=cv2.INTER_AREA); nh,nk=cv2.resize(nz,(hd,hd)),cv2.resize(n3,(hd,hd)); gy,gx=np.mgrid[0:hd,0:hd].astype(np.float32); fl=np.zeros_like(sm)
@@ -154,10 +166,10 @@ def disc(t,k,s,a,dur,beat):
         # drifting fog hides where the bust ends
         fog=np.clip((V-.30)*2.0,0,1)*np.clip((samp(N1,xx*.9+t*120,yy*1.5+60)*1.3+samp(N2,xx*.7-t*90,yy+400)*.6-.62),0,1)
         pl=np.clip(.40+.62*l+rim*.6,0,1.1) if sil else np.clip(l*.96+rim*.9,0,1.15)
-        pm=(p*CM)[...,None]; sub[:]=sub*(1-pm)+grade(pl)*pm
+        pm=(p*CM)[...,None]; gp=np.repeat(np.clip(l*.94+rim*.30,0,1)[...,None],3,2) if bw else grade(pl); sub[:]=sub*(1-pm)+gp*pm
         hot=(rim*.55+fl*(1 if sil else .85)+p*np.clip(l-.8,0,1)*.7+(p*.2 if sil else 0))*CM
-        bloom=(blur(hot,5)*.6+blur(hot,18,4)*.75+blur(hot,60,8)*(.9+.5*beat))[...,None]*ICE
-        light=((fl+fog*.50)*CM)[...,None]*np.array([.66,.90,1.],np.float32)*.95+bloom*CM[...,None]; sub[:]=1-(1-np.clip(sub,0,1))*(1-np.clip(light,0,1))
+        bloom=(blur(hot,5)*.6+blur(hot,18,4)*.75+blur(hot,60,8)*(.9+.5*beat))[...,None]*tint
+        light=((fl+fog*.50)*CM)[...,None]*(tint if bw else np.array([.66,.90,1.],np.float32))*.95+bloom*CM[...,None]; light=light*(.50 if bw else 1); sub[:]=1-(1-np.clip(sub,0,1))*(1-np.clip(light,0,1))
     
     return full
 def cut(t,k,s,a,dur):
@@ -190,7 +202,7 @@ def frame(fi):
     elif s[1]=='y': full=np.ones((H,W,3),np.float32)*np.array(YEL,np.float32)/255
     else: full=disc(t,k,s,a,t1-s[0],beat)
     gw=blur(cv2.resize(full,(W//8,H//8),interpolation=cv2.INTER_AREA),9); full=full+.10*cv2.resize(gw,(W,H))*(s[1]!='y')
-    if s[6].get('collage'): full=over(full,tiles(t,s[0]))
+    if s[6].get('collage'): full=over(full,tiles(t,11.06))
     if t>19.84:
         Y,X=np.ogrid[0:H,0:W]; full=full*np.clip((RO*1.3*max(0,1-(t-19.84)/.23)**1.4-np.sqrt((X-CX)**2+(Y-CY)**2))/4,0,1)[...,None].astype(np.float32)
     TF=r.text(t,1)
