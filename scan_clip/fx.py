@@ -10,14 +10,44 @@ TEX=_tex();BGS=[(206,24,30),(226,96,22),(18,24,30)]
 POOL=[251,433,541,891,1201,1515,1641,1763,1801,2113,1327,1477,1891]
 FACE={1641:[(420,319,274),(356,321,274),(363,307,274),(394,292,274),(402,292,274),(342,320,274)],1593:[(400,330,282),(408,310,282),(407,285,282),(382,264,282),(322,256,282),(212,270,282)],1743:[(813,245,256),(707,214,256),(674,220,256),(678,200,256),(740,215,256),(782,235,256)],1515:[(827,223,298),(735,245,298),(600,228,298),(440,193,298),(277,160,298),(129,147,298)],1891:[(446,224,253),(465,241,253),(474,241,253),(475,230,253),(469,214,253),(458,198,253)],2105:[(456,278,226),(449,233,226),(446,240,226),(447,266,226),(450,276,226),(454,236,226)]}   # центр и высота лица в исходнике: кадры 0, 6 … 30
 # вид, номер такта, исходный кадр, центр, параметр; каждая длится ровно такт
-FX=[(k,PH0+BAR*n,PH0+BAR*(n+1),f,c,p) for k,n,f,c,p in[
- ('slice',6,(1641,1593,1743),.5,0),('sil',10,1641,.40,1),('slice',20,(2105,1515,1743),.5,2),('duo',17,(1515,1743),.5,0),('duo',29,(2105,1891),.5,1),('slice',31,(1743,1641,1515),.5,1),
- ('sil',40,1747,.64,0),('slice',43,(1593,1515,1891),.5,0),('sil',47,1595,.42,2),('trail',51,2105,.50,1)]]
+FX=[(k,PH0+BAR*n,PH0+BAR*(n+1),f,c,p) for k,n,f,c,p in[      # хор, общие планы и инструменты с обводкой
+ ('shot',2,985,.50,'dots'),('shot',6,1317,.52,'rays1'),('shot',10,1079,.52,'up'),('shot',17,287,.52,'stars'),('shot',20,2103,.50,'rb2'),
+ ('shot',27,131,.52,'ring'),('shot',29,1985,.52,'dots'),('shot',31,883,.50,'waves'),('shot',47,721,.50,'ring'),('shot',51,1385,.55,'up')]]
+# партия Darkhan Juzz: его фото в том же стиле, вперемешку с хором и инструментами; границы — в долях от начала партии
+_v=VERSE[0]
+FX+=[(k,_v+BEAT*a,_v+BEAT*b,f,c,p) for k,a,b,f,c,p in[
+ ('photo',0,4,'katana',.56,'rays1'),('photo',4,7,'tee',.56,'rb2'),('shot',7,10,1941,.50,'stars'),('shot',10,14,1325,.52,'hatchO'),('photo',14,18,'jacket',.52,'hatchP'),('shot',18,22,61,.52,'ring'),
+ ('photo',22,24,'mic',.55,'rb1'),('photo',24,27,'arm',.56,'hatchC'),('photo',27,30,'guitar',0,'rb3'),('shot',30,33,1799,.45,'waves'),('shot',33,37,2141,.52,'dots'),('photo',37,39.5,'stage',0,'rays2'),
+ ('shot',39.5,42,2103,.50,'rb2'),('photo',42,45,'mural',0,'halo'),('photo',45,48,'smile',0,'rb3')]]
+PHO=dict(katana=(1.0,50),tee=(1.0,40),mic=(.90,-1),jacket=(1.02,45),arm=(1.6,-1))          # масштаб, верх (-1 = прижать к низу)
+FUL=dict(guitar=('guitar',0,330,1200),stage=('stage',0,10,1080),smile=('stage',300,25,640),mural=('mural',0,500,900))     # файл, x, y, ширина кадра в фото
+_p={}
+def picture(n,cx,u):
+    """фото -> кадр PW×PH и маска человека; медленный наезд"""
+    fn=FUL[n][0]+'_full' if n in FUL else n
+    if fn not in _p:_p[fn]=cv2.cvtColor(cv2.imread(f'{E.D}/dj/{fn}.png',-1),cv2.COLOR_BGRA2RGBA).astype(np.float32)/255
+    a=_p[fn];z=1+.05*u
+    if n in FUL:_,x,y,w=FUL[n];s=PW/w;M=np.float32([[s*z,0,-x*s*z-(z-1)*PW/2],[0,s*z,-y*s*z-(z-1)*PH*.4]])
+    else:s,top=PHO[n];h,w=a.shape[:2];s*=z;M=np.float32([[s,0,PW*cx-w*s/2],[0,s,top-(z-1)*200 if top>=0 else PH+12-h*s]])
+    i=cv2.warpAffine(a[...,:3],M,(PW,PH),flags=cv2.INTER_AREA if s<1 else cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).clip(0,1);m=cv2.warpAffine(a[...,3],M,(PW,PH));l=lum(i)
+    if n in FUL:l=l*(.62+.38*m)*.80 if n!='mural' else l*(1.0+.9*m)
+    else:
+        if n=='tee':l=l*.80
+        y,x=np.mgrid[:PH,:PW].astype(np.float32);r=np.hypot((x-PW*cx)/PW,(y-PH*.42)/PH);l=(l*.92)*m+(1-m)*(.045+.15*np.clip(1-r/.62,0,1)**1.5)
+    return np.repeat(l[...,None],3,2).astype(np.float32),m
 def bw(l,hi=1.25):return np.clip((l-.10)*hi*1.1,0,1)
 def cut(n,cx,z):return np.clip(sp(load(n,cx,z,.58))*1.15,0,1),crop(clean(big(n,.95)[0],4),cx,z)
 def card(im,rg):return (im+rg.normal(size=(H//2,W//2)).repeat(2,0).repeat(2,1)[...,None]*4)*(CARD[...,None]/255.)+6*(1-CARD[...,None]/255.)
+def shot(x,t):
+    """другой план из клипа в основном стиле: распечатка + маркер"""
+    k,a,b,n0,cx,st=x;f=int(t*12+1e-6);tf=max(a,f/12);q=int((t-a+.02)*12);rg=np.random.default_rng(1000+f//2)
+    if k=='photo':src,he=picture(n0,cx,q/12/(b-a));src=src.clip(0,1)*255;he=(he*255).astype(np.uint8)
+    else:n=n0+int(q*SLOW)*2;src=(crop2(rd(n),cx,1.,.35,PW,PH)**.92*.96).clip(0,1)*255;he=(crop2(big(n)[0],cx,1.,.35,PW,PH)*255).astype(np.uint8)
+    o=scan(src,f,'col',rg);s=rg.bit_generator.state;im,M=warp(o.astype(np.float32),rg);rg.bit_generator.state=s;hr,_=warp(he,rg)
+    im=(im+FOLD[...,None]*.8+PAPER[...,None]*.8).astype(np.float32).copy();doodle2(Pen(im,rg,hr.astype(np.float32)/255),f,tf,st,a,M,hr.astype(np.float32)/255);im=np.clip(im,0,255).astype(np.uint8);return np.clip(cv2.resize(im[63:1011,88:1352],(W,H),interpolation=cv2.INTER_CUBIC).astype(np.float32),0,255)
 def render(x,t):
-    k,a,b,n0,cx,p=x;bt=int((t-a+.02)/BEAT);j=int(round((t-a)*24)*SLOW);u=(t-a)/(b-a);rg=np.random.default_rng(int(t*24)+9);o=(j//2)*2;n=0 if k in("slice","duo") else min(n0+o,2285)
+    if x[0] in('shot','photo'):return shot(x,t)
+    k,a,b,n0,cx,p=x;bt=int((t-a+.02)/BEAT);j=int(round((t-a)*24)*SLOW);u=(t-a)/(b-a);rg=np.random.default_rng(int(t*24)+9);o=(j//2)*2;n=0 if isinstance(n0,(str,tuple)) else min(n0+o,2285)
     if k=='slice':     # три ровные панели — три разных человека, лица одного размера
         im=np.full((H,W,3),(250,247,238),np.float32);gp=10;w=(W-2*gp)//3;e=(1-min(1,u*4))**3;C=((238,236,230),(182,229,210),(246,226,150),(246,190,212))
         for i,n1 in enumerate(n0):

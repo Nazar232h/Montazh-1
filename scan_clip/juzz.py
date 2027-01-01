@@ -5,7 +5,8 @@ import sys,os;sys.dont_write_bytecode=True
 import cv2,numpy as np
 from PIL import Image,ImageDraw,ImageFont
 cv2.setNumThreads(1)
-W,H,FPS=1080,1440,30;BEAT=60/135;T0=.008+4*BEAT*33;T1=.008+4*BEAT*45;N=int(round((T1-T0)*FPS));K=lambda k:T0+BEAT*k
+WIDE=bool(os.environ.get('WIDE'))          # WIDE=1 — 4:3, 24 к/с, вставка в большой ролик
+W,H,FPS=(1440,1080,24) if WIDE else (1080,1440,30);BEAT=60/135;T0=.008+4*BEAT*33;T1=.008+4*BEAT*45;N=int(round((T1-T0)*FPS));K=lambda k:T0+BEAT*k
 GR=(46,176,92);CR=(244,235,229);BK=(18,20,19);RD=(226,38,48);DG=(20,112,56);YL=(250,206,60)
 D=sys.argv[1] if len(sys.argv)>1 else '.'
 # ---------- картинки ----------
@@ -37,7 +38,7 @@ def glyph(ch,s,c,line=0,sh=True):
 # ---------- мир: слои на большом листе ----------
 L=[]      # dict(im=массив|функция(t), x,y, s, r, t, e, a=вид появления, w=качание, sc=сцена)
 S=[]      # сцены: время прихода камеры, центр, поворот, цвет
-SX,SY=1620,2060
+SX,SY=(2060,1620) if WIDE else (1620,2060)
 def scene(k,cx,cy,rot,col,z0=1.0,z1=1.045):S.append(dict(t=K(k),x=cx*SX,y=cy*SY,r=rot,c=col,z=(z0,z1)))
 def put(im,x,y,t,s=1,r=0,a='pop',w=0,e=1e9,d=.22,z=0):
     c=S[-1];L.append(dict(im=im,x=c['x']+x-W/2,y=c['y']+y-H/2,s=s,r=r,t=t,e=e,a=a,w=w,sc=len(S)-1,d=d,seed=len(L)))
@@ -71,12 +72,21 @@ def affine(l,t):
     return x,y,s,r,al
 # ---------- рисованные предметы ----------
 def note():
+    """купюра с гравировкой: гильош и тонкие рамки"""
     def f(d,q):
-        d.rounded_rectangle((6*q,6*q,414*q,194*q),14*q,fill=(232,244,226,255),outline=DG+(255,),width=7*q);d.rounded_rectangle((24*q,24*q,396*q,176*q),8*q,outline=DG+(255,),width=3*q);d.ellipse((145*q,35*q,275*q,165*q),fill=GR+(255,),outline=DG+(255,),width=5*q)
-        for y in(70,92):d.rectangle((178*q,y*q-4*q,242*q,y*q+6*q),fill=CR+(255,))
-        d.rectangle((204*q,88*q,216*q,142*q),fill=CR+(255,))
-        for x,y in((58,56),(362,56),(58,144),(362,144)):d.ellipse(((x-15)*q,(y-15)*q,(x+15)*q,(y+15)*q),fill=DG+(255,))
-    return pil(420,200,f)
+        d.rectangle((3*q,3*q,417*q,197*q),fill=(222,232,214,255),outline=DG+(255,),width=2*q)
+        g=np.linspace(0,2*np.pi,500);ln=lambda x,y,c,wd:d.line([(a*q,b*q) for a,b in zip(x,y)],fill=c,width=wd)
+        x=np.linspace(22,398,260)
+        for k in range(13):ln(x,100+(70-k*3)*np.sin(x*.045+k*.24)*np.cos(k*.5),(120,172,136,255),q)
+        d.rectangle((14*q,14*q,406*q,186*q),outline=DG+(255,),width=3*q);d.rectangle((21*q,21*q,399*q,179*q),outline=DG+(255,),width=q)
+        d.ellipse((143*q,33*q,277*q,167*q),fill=(206,222,198,255))
+        for k in range(7):ra=58+5*np.cos(g*12+k*.45);ln(210+ra*np.cos(g),100+ra*np.sin(g),DG+(255,),q)
+        d.ellipse((164*q,54*q,256*q,146*q),fill=DG+(255,))
+        for y in(72,88):d.rectangle((186*q,y*q,234*q,(y+7)*q),fill=(232,240,226,255))
+        d.rectangle((206*q,88*q,214*q,132*q),fill=(232,240,226,255))
+        for cx in(58,362):
+            for k in range(4):ra=20+4*np.cos(g*8+k*.8);ln(cx+ra*np.cos(g),100+ra*np.sin(g),DG+(255,),q)
+    return pil(420,200,f,3)
 def pack(n=6):
     b=note();h=200+n*17;o=np.zeros((h,420+n*3,4),np.uint8)
     for i in range(n):
@@ -135,6 +145,19 @@ def frame(src,w,h):
     """золотая рама"""
     a=cv2.cvtColor(cv2.imread(src),cv2.COLOR_BGR2RGB);k=max(w/a.shape[1],h/a.shape[0]);a=cv2.resize(a,None,fx=k,fy=k,interpolation=cv2.INTER_AREA if k<1 else cv2.INTER_CUBIC);y=int((a.shape[0]-h)*.82);a=np.clip(a[y:y+h,(a.shape[1]-w)//2:(a.shape[1]-w)//2+w]*1.25+6,0,255).astype(np.uint8);b=62;o=np.zeros((h+2*b,w+2*b,4),np.uint8);o[...,3]=255
     yy,xx=np.mgrid[:h+2*b,:w+2*b];d=np.minimum(np.minimum(xx,w+2*b-1-xx),np.minimum(yy,h+2*b-1-yy)).astype(np.float32);l=.62+.38*np.sin(d/b*9.4)+.10*np.sin((xx+yy)*.16)*(d<b*.6);l*=np.where((xx<yy),1.05,.88);o[...,:3]=np.clip(np.float32([214,160,62])*l[...,None]+20,0,255);o[b:-b,b:-b,:3]=a;return sticker(o,0,.5)
+def ecg(t):
+    im=np.zeros((420,1400,4),np.uint8);x=np.arange(0,1400,4);q=(x/1400*6)%1;y=210-150*np.exp(-((q-.5)/.035)**2)+95*np.exp(-((q-.58)/.03)**2)-26*np.exp(-((q-.28)/.05)**2);n=int(len(x)*np.clip((t-K(18))/1.15,0.02,1));P=np.stack([x,y],1)[:n].astype(np.int32);cv2.polylines(im,[P],False,RD+(255,),13,cv2.LINE_AA);cv2.circle(im,tuple(int(v) for v in P[-1]),17,CR+(255,),-1,cv2.LINE_AA);return pm(im)
+def finder(w,h):      # уголки видоискателя
+    def f(d,q):
+        for x,y,a,b in((8,8,1,1),(w-8,8,-1,1),(8,h-8,1,-1),(w-8,h-8,-1,-1)):d.line([(q*(x+a*90),q*y),(q*x,q*y),(q*x,q*(y+b*90))],fill=BK+(255,),width=9*q,joint='curve')
+    return pil(w,h,f)
+def chev(w,h,c):return pil(w,h,lambda d,q:d.polygon([(q*a*w,q*b*h) for a,b in((.0,0),(.32,0),(1,.5),(.32,1),(.0,1),(.68,.5))],fill=c+(255,)))
+def shade(w,h):a=np.zeros((h,w,4),np.uint8);a[...,:3]=(8,14,10);a[...,3]=(215*np.clip(1.15-np.linspace(0,1,w)*1.25,0,1))[None];return a
+def waves(t):         # тонкие дуги звука от раструба
+    im=np.zeros((620,620,4),np.uint8)
+    for k in range(3):
+        u=((t-K(39.5))/BEAT/2+k/3)%1;cv2.ellipse(im,(120,420),(int(90+330*u),)*2,0,-62,-8,CR+(int(255*(1-u)),),7,cv2.LINE_AA)
+    return pm(im)
 # ---------- раскадровка: строки песни по тактам ----------
 def build():
     global SUP
@@ -166,8 +189,6 @@ def build():
     word('DAKE',290,1215,300,RD,65.57,r=-4,fit=450);word('DAKE',770,1300,330,BK,66.01,r=3,fit=480)
     # 6. Tamyrdaǵy [QANYM] + QARATER
     scene(18,1,2,2,BK);t=K(18);put(rect(1500,470,GR),540,690,t-.5,1,-5,'draw',d=.1)
-    def ecg(t):
-        im=np.zeros((420,1400,4),np.uint8);x=np.arange(0,1400,4);q=(x/1400*6)%1;y=210-150*np.exp(-((q-.5)/.035)**2)+95*np.exp(-((q-.58)/.03)**2)-26*np.exp(-((q-.28)/.05)**2);n=int(len(x)*np.clip((t-K(18))/1.15,0.02,1));P=np.stack([x,y],1)[:n].astype(np.int32);cv2.polylines(im,[P],False,RD+(255,),13,cv2.LINE_AA);cv2.circle(im,tuple(int(v) for v in P[-1]),17,CR+(255,),-1,cv2.LINE_AA);return pm(im)
     put(ecg,540,690,t,1,-5,'draw');put(photo('stage',1150),570,880,t-.06,a='up',d=.32,w=.5)
     word('Tamyrdaǵy',540,150,250,CR,66.69,fit=880,r=-2);word('QANYM',290,1075,290,RD,67.23,r=-4,fit=430);word('+QARATER',650,1310,270,CR,67.57,r=-3,fit=800)
     # 7. Jyltyraqqa [BÁRIBIR]
@@ -199,6 +220,47 @@ def build():
     # 14. имя — строчка без титров
     scene(42,4,1,0,GR,1.0,1.06);t=K(42);word('DARKHAN',540,190,370,CR,t+.02,fit=930);put(frame(f'{D}/dj/mural.jpg',600,700),400,790,t+.05,1,-4,'drop',.3,d=.34);put(photo('stage',1000),800,930,K(43),a='right',d=.32,w=.4)
     word('JUZZ',540,1255,440,BK,K(44),r=-3,track=10);put(pm(heart(300,RD)),900,1290,K(45.5),.52,10,'pop',1.5)
+def build_wide():
+    """та же раскадровка для 4:3"""
+    R=np.random.default_rng(4);G=lambda:put(pm(grid(DG,2000,460)),720,920,0,1,a='draw')
+    scene(0,0,0,-2,GR);G();put(photo('katana',1040),1120,560,K(0)-.06,a='up',d=.34,w=.5);put(pm(curve(230,210,CR)),735,915,K(.9),.8,14,'pop',.6);word('darkhan juzz',400,975,96,CR,K(.5),r=-3)
+    word('SOL',350,210,330,CR,59.32,r=-4);word('QOLDA',450,470,290,CR,59.56,r=-4,fit=700);word('KASTET',460,740,310,BK,59.88,r=-4,fit=760)
+    scene(4,1,0,2,CR);t=K(4);ph=pil(560,960,lambda d,q:(d.rounded_rectangle((0,0,560*q-1,960*q-1),70*q,fill=BK+(255,)),d.rounded_rectangle((22*q,22*q,538*q,938*q),52*q,fill=GR+(255,))));put(sticker(ph,0,.5),1050,540,t-.1,a='up',d=.3,w=.3)
+    m=photo('mic',830,0)[46:-46,46:-46];v=np.zeros((916,516,4),np.float32);x0=(m.shape[1]-516)//2+10;v[-830:]=m[:,x0:x0+516];v*=pil(516,916,lambda d,q:d.rounded_rectangle((0,0,516*q-1,916*q-1),52*q,fill=(255,)*4))[...,3:]/255.;put(v,1050,540,t-.1,a='up',d=.3,w=.3)
+    put(pm(pil(560,960,lambda d,q:(d.rounded_rectangle((200*q,44*q,360*q,74*q),15*q,fill=BK+(255,)),d.rounded_rectangle((60*q,876*q,500*q,888*q),6*q,fill=CR+(255,)),d.rounded_rectangle((60*q,876*q,310*q,888*q),6*q,fill=RD+(255,)),d.ellipse((296*q,866*q,328*q,898*q),fill=RD+(255,))))),1050,540,t+.05,a='fade')
+    put(pm(finder(700,860)),390,520,60.72,a='draw');word('REC',200,185,64,BK,60.78,st=.02);put(pm(pil(44,44,lambda d,q:d.ellipse((2*q,2*q,42*q,42*q),fill=RD+(255,)))),112,190,60.78,a='pop')
+    word('JESTKII',390,420,280,DG,60.44,fit=560);word('CONTENT',390,670,340,RD,60.78,fit=600)
+    scene(7,1,1,-2,BK);t=K(7);put(clipwin(1983,t,1760,660,.5,(8,40,22),(206,250,214)),720,540,t-.5,1,-3,'draw',d=.1)
+    for i in range(22):c=(GR,CR)[i%2];a=pil(54,54,(lambda c:lambda d,q:d.rectangle((6*q,16*q,48*q,36*q),fill=c+(255,)))(c));put(pm(a),R.uniform(20,1420),R.uniform(40,1040),t+.05+.02*i,R.uniform(.35,.8),R.uniform(0,180),'drop',2.5,d=.45)
+    word('SOSKA',520,180,310,CR,61.78,line=7,r=-3,fit=860);word('BANKET',860,900,340,GR,62.10,r=-3,fit=1020)
+    scene(10,0,1,3,GR);p=sticker(pack(7),0,.45);nb=sticker(note(),0,.3)
+    for i in range(14):put(nb,R.uniform(60,1380),(R.uniform(30,170) if i%2 else R.uniform(940,1050)),K(10)+.05+.08*i,R.uniform(.42,.65),R.uniform(-60,60),'drop',1.,d=.4)
+    put(p,385,430,63.05,1.35,-7,'drop',.5);put(p,1040,500,63.49,1.35,6,'drop',.5);word('ПАЧКА',390,690,290,CR,63.11,r=-7,fit=600);word('ПАЧКА',1035,780,310,BK,63.55,r=5,fit=640)
+    scene(14,0,2,-2,CR);t=K(14);put(pm(grid(GR,2000,460)),720,920,0,1,a='draw');a=cv2.cvtColor(cv2.imread(f'{D}/dj/jacket.png',-1),cv2.COLOR_BGRA2RGBA);a=cv2.resize(a,(int(a.shape[1]*940/a.shape[0]),940),interpolation=cv2.INTER_AREA)
+    for i in(3,2,1):g=a.copy();g[...,:3]=(GR,(120,206,150),(176,226,192))[i-1];put(pm(g),760-i*95,570,t+.1+.07*(3-i),1,-2*i,'left',.4,d=.25)
+    put(photo('jacket',940),790,570,t-.08,a='left',d=.3,w=.6);word('QATSHY',340,215,270,DG,64.91,r=-5,fit=560);word('QATSHY',1210,270,230,BK,65.20,r=5,fit=400);word('DAKE',310,860,320,RD,65.57,r=-4,fit=480);word('DAKE',1140,850,340,BK,66.01,r=3,fit=500)
+    scene(18,1,2,2,BK);t=K(18);put(rect(2000,390,GR),720,500,t-.5,1,-4,'draw',d=.1);put(ecg,640,490,t,1,-4,'draw');put(photo('stage',1000),1080,600,t-.06,a='up',d=.32,w=.5)
+    word('Tamyrdaǵy',430,170,250,CR,66.69,fit=720,r=-2);word('QANYM',360,760,300,RD,67.23,r=-3,fit=560);word('+QARATER',430,965,250,CR,67.57,r=-3,fit=720)
+    scene(22,2,2,-3,GR);t=K(22);put(photo('mic',1040),1040,590,t-.1,a='up',d=.3,w=.5)
+    for i,(x,y,s) in enumerate(((1098,306,230),(1340,250,190),(470,560,120))):put(pm(spark(s*2,(255,255,250) if i<2 else CR)),x,y,t+.06+.05*i,.5,8*i,'pop',5,d=.16)
+    word('Jyltyraqqa',365,230,260,CR,68.45,r=-5,fit=570);word('BÁRIBIR',470,900,330,CR,68.87,r=-3,fit=820)
+    scene(24,2,1,2,CR);t=K(24);put(photo('arm',820),990,700,t-.06,a='right',d=.3,w=.5)
+    for i in range(3):put(pm(chev(130,210,(DG,GR,(140,210,168))[i])[:,::-1]),130+i*115,560,t+.45-.10*i,1,0,'right')
+    word('ÁRI QARAI',640,200,270,DG,69.39,fit=980,r=-2);word('BARA BER',470,950,290,BK,69.79,r=-2,fit=800)
+    scene(27,2,0,-2,GR);t=K(27);G();put(photo('guitar',1030),470,600,t-.08,a='left',d=.34,w=.5)
+    for i in range(3):put(pm(chev(120,190,(CR,CR,CR)[i])),960+i*105,570,t+.3+.10*i,1,0,'left')
+    word('ÁRI QARAI',1060,300,280,CR,70.73,fit=640,r=2);word('BARA BER',1060,830,290,BK,71.13,r=-2,fit=640)
+    scene(30,3,0,2,BK);t=K(30);put(clipwin(1799,t,1900,1400,.45,(5,24,14),(128,222,160),1.05),720,540,t-.5,1,0,'draw',d=.1);put(pm(shade(1900,1400)),720,540,t-.5,a='draw',d=.1)
+    word('TÚRIŃ',360,230,290,CR,72.03);word('QURYSYN',470,490,290,CR,72.35,fit=780);word('QARABET',560,820,400,RD,72.68,fit=980)
+    scene(33,3,1,-2,CR);t=K(33);put(clipwin(721,t,2000,520,.5,(6,30,16),(222,250,228),1.3),720,530,t-.5,1,0,'draw',d=.1)
+    word('BÁRIŃ TÚRIŃ',720,165,250,DG,73.36,fit=1100);word('BIRYŃǴAI',560,915,300,BK,73.86,fit=880);word('Ai!',1210,880,360,RD,74.32,r=-4)
+    scene(37,3,2,2,GR);t=K(37);G();put(photo('tee',1040),330,610,t-.08,a='left',d=.32,w=.5);[put(pm(chev(110,170,CR)[:,::-1]),760+i*100,480,75.80-.06*i,1,0,'right') for i in range(3)]
+    word('SÚMIREI',970,210,300,CR,75.12,fit=800,r=-3);word('ÚIGE',840,790,300,CR,75.84,r=-3);word('QAIT',1190,790,300,BK,76.02,r=-3)
+    scene(39.5,4,2,-2,BK);t=K(39.5);put(rect(2000,420,GR),720,600,t-.5,1,-5,'draw',d=.1);put(person(2103,t,860),740,710,t-.06,1,0,'up',d=.3)
+    put(waves,1215,470,t+.05,a='draw')
+    word('SUMYRAI',700,195,330,CR,76.24,arc=2200,fit=1000)
+    scene(42,4,1,0,GR,1.0,1.05);t=K(42);put(frame(f'{D}/dj/mural.jpg',540,640),1120,510,t+.05,1,3,'drop',.3,d=.34);put(photo('stage',880),860,650,K(43),a='up',d=.32,w=.4)
+    word('DARKHAN',360,270,300,CR,t+.02,fit=570,r=-3);word('JUZZ',350,620,430,BK,K(44),r=-3,fit=560);put(rect(520,12,CR),350,850,K(45.5),1,-3,'left')
 # ---------- камера ----------
 PRE,POST=.25,.10
 def cam(t):
@@ -244,7 +306,7 @@ def IMG(l,t):
 def render(g):
     t=T0+g/FPS;a,b=cam(t-.5/FPS),cam(t+.5/FPS);v=np.hypot(*(a-b)[:2])*a[3];n=int(min(9,1+v/22));im=sum(draw(t,t+(k/n-.5*(n-1)/n)/FPS*.8) for k in range(n))/n   # смаз только на перелётах
     r=np.random.default_rng(g//2);im+=cv2.resize(r.normal(size=(H//2,W//2)).astype(np.float32),(W,H))[...,None]*3.2
-    return np.clip(im*np.clip((T1-t)/.22,0,1),0,255).astype(np.uint8)
+    return np.clip(im*(1 if WIDE else np.clip((T1-t)/.22,0,1)),0,255).astype(np.uint8)
 def sound(out_):
     """партия + мягкие низкие переходы: пик каждого ровно на доле"""
     from scipy.io import wavfile
@@ -264,9 +326,10 @@ def sound(out_):
         add(boom(1. if k%2==0 else .8),s['t']);i=max(0,int((s['t']-T0-.02)*sr));m=int(.35*sr);w=1-.18*np.hanning(2*m)[m:];dk[i:i+m]=np.minimum(dk[i:i+m],w[:len(dk[i:i+m])])
     for j,(b,f) in enumerate(((2,659),(5,831),(8,988),(11,831),(13,988),(15,659),(16,831),(20,988),(23,1319),(25,831),(28,988),(31,659),(34,831),(35,1319),(38.5,831),(43,659),(44,988),(45.5,1319))):add(tok(f),K(b))
     m=int(1.1*sr);ir=np.stack([bp(150,2200,r.normal(size=m))*np.exp(-np.arange(m)/sr*5) for _ in(0,1)],1);ir/=np.sqrt((ir**2).sum(0));fx+=.25*np.stack([fftconvolve(fx[:,c],ir[:,c])[:len(fx)] for c in(0,1)],1);fx*=.68
+    if WIDE:np.save(out_,fx[:n+sr].astype(np.float32));return      # только эффекты: сводит join.py
     y=x*dk[:,None]+fx[:n];y[:int(.008*sr)]*=np.linspace(0,1,int(.008*sr))[:,None];f=int(.45*sr);y[-f:]*=np.linspace(1,0,f)[:,None];print('peak',np.abs(y).max(),'fx/music dB',20*np.log10(fx[:n].std()/x.std()));y=np.where(np.abs(y)>.8,np.sign(y)*(.8+.17*np.tanh((np.abs(y)-.8)/.17)),y);wavfile.write(out_,sr,(y*32767).astype(np.int16))
 if __name__=='__main__':
-    O,a=sys.argv[2:4];build()
+    O,a=sys.argv[2:4];(build_wide if WIDE else build)()
     if O=='sound':sound(a);sys.exit()
     TL=tile();os.makedirs(O,exist_ok=True);fr=list(range(N)) if a=='all' else [int((float(v)-T0)*FPS) for v in a.split(',')]
     if len(sys.argv)>4:s,r=map(int,sys.argv[4].split('/'));n=-(-len(fr)//s);fr=fr[r*n:(r+1)*n]

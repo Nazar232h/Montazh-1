@@ -18,8 +18,7 @@ MINT=(182,229,210);WPAP=(240,238,230);PNK=(246,190,212);YPAP=(246,226,150)
 # перебивки: вид, номер такта, исходный кадр, центр, параметр; каждая длится ровно такт
 BAR=4*BEAT;SLOW=.62                         # материал внутри вставок идёт медленнее, чтобы глаз успевал
 CUTS=[(k,PH0+BAR*n,PH0+BAR*(n+1),f,c,p) for k,n,f,c,p in[
- ('card',2,1747,.56,MINT),('thermo',4,1381,.52,0),('rib',12,1743,.52,0),('split',14,(541,249),(.30,.38),0),('strips',22,(1801,885,2105),.5,0),('xray',24,1887,.52,0),('iris',27,455,.50,0),
- ('card',33,455,.54,PNK),('split',36,(1801,885),(.42,.55),1),('rib',38,481,.52,0),('thermo',45,2021,.50,0),('xray',49,1891,.50,0)]]
+ ('thermo',4,1381,.52,0),('rib',12,1743,.52,0),('split',14,(541,249),(.30,.38),0),('strips',22,(1801,885,2105),.5,0),('xray',24,1887,.52,0),('thermo',45,2021,.50,0),('xray',49,1891,.50,0)]]
 seg=lambda t:next(s for s in SEG if s[0]-.001<=t<s[1]-.001)
 # текст, шрифт, кегль, x, y, цвет, с, по ; для перебивок — номер в CUTS
 TXT=[('Ал, кеттік!','gv',250,110,900,CR,.15,1.17),
@@ -185,12 +184,15 @@ def sound(src,out):
     for b0,b1,k in INS:
         add(whoosh(BEAT,.40),b0-BEAT);add(boom(),b0);dk(b0,.22)
         if k in('slice','sil'):add(swell(2*BEAT),b0-2*BEAT)
+        if any(abs(q[0]-b1)<.05 for q in INS):continue      # вставки встык: общий удар уже есть
         add(whoosh(BEAT/2,.28),b1-BEAT/2,.55);add(boom(.3,.45),b1)
     for h in sorted(HARD)[1:]:
         s=snap(h)
+        if VERSE[0]-.3<s<VERSE[1]+.1:continue      # там своя озвучка (juzz.py)
         if not any(b0-.3<s<b1+.3 for b0,b1,_ in INS):add(whoosh(BEAT/2,.25),s-BEAT/2,.5);add(boom(.28,.4),s)
     m=int(1.3*sr);ir=np.stack([lp(1800,r.normal(size=m))*np.exp(-np.arange(m)/sr*4.2) for _ in(0,1)],1);ir/=np.sqrt((ir**2).sum(0));wet=np.stack([fftconvolve(fx[:,c],ir[:,c])[:len(fx)] for c in(0,1)],1);fx=(fx+.28*wet)*GAIN
     y=x*duck[:n,None]+fx[:n];f=int(.7*sr);y[-f:]*=np.linspace(1,0,f)[:,None];pk=np.abs(y).max();y=np.where(np.abs(y)>.8,np.sign(y)*(.8+.17*np.tanh((np.abs(y)-.8)/.17)),y);wavfile.write(out,sr,(y*32767).astype(np.int16));wavfile.write(out.replace('.wav','_fx.wav'),sr,(np.clip(fx[:n],-1,1)*32767).astype(np.int16));print('peak',pk)
+VERSE=(PH0+BAR*33,PH0+BAR*45)              # партия Darkhan Juzz: здесь стоит ролик из juzz.py
 GAIN=.5   # общая громкость эффектов
 if __name__=='__main__':
     E.D,O,a=sys.argv[1:4]
