@@ -2,7 +2,7 @@
 Everything is made from the performer and the record. All takes share the song's clock, so jumping between them keeps the lips right."""
 import math,cv2,numpy as np
 from render import blur,samp,N1,N2,FPS,BEATS,LY
-W,H=1440,1080; CX,CY,RI=720,540,426; FC=(720,585)             # FC = where the face sits, zooms aim there
+W,H=1440,1080; CX,CY,RI=720,540,522; FC=(720,500)             # FC = where the face sits, zooms aim there
 yy,xx=np.mgrid[0:H,0:W].astype(np.float32); RR=np.sqrt((xx-CX)**2+(yy-CY)**2); IN=np.clip((RI*.992-RR)/2,0,1)
 RED=np.array([.93,.02,.05],np.float32); g3=lambda l:np.repeat(l[...,None],3,2); lum=lambda f:f@np.array([.30,.50,.20],np.float32)
 def zoom(im,z,c=FC,dx=0,dy=0): return cv2.warpAffine(im,np.float32([[z,0,c[0]*(1-z)+dx],[0,z,c[1]*(1-z)+dy]]),(W,H),flags=cv2.INTER_LINEAR)
@@ -12,7 +12,7 @@ def levels(l,a=.03,b=.72,g=.9): return np.clip((l-a)/(b-a),0,1)**g
 # --- looks: full frame (float rgb), matte, seed -> full frame
 def neg(f,p,q):
     """negative inside the disc only: the surround stays black, so it never strobes the whole screen"""
-    l=levels(lum(f)); m=IN[...,None]; n=.90-.84*np.clip(l*1.15,0,1); return g3(levels(lum(f))*.6)*(1-m)+g3(np.clip(n,0,1))*m
+    l=levels(lum(f)); m=IN[...,None]; n=.78-.74*np.clip(l*1.15,0,1); return g3(levels(lum(f))*.6)*(1-m)+g3(np.clip(n,0,1))*m
 def negr(f,p,q): return neg(radial(f,.30),p,q)
 def red(f,p,q): return levels(lum(f),.02,.62,.85)[...,None]*RED*1.05
 def redneg(f,p,q):
@@ -39,8 +39,8 @@ def smr(f,p,q): return np.clip(radial(f,.35)*1.25,0,1)
 # per word: (look, other take?) every 2 frames, then back to the clean picture so the lips can be read
 PAT=[[(negr,0),(reds,1),(xray,0)],[(reds,0),(neg,1),(half,0),(red,0)],[(sil,0),(sil,0),(silr,0),(xray,1)],[(scan,1),(redneg,0),(half,1)],[(xray,1),(xred,1),(negr,0),(red,0)],[(half,1),(reds,1),(scan,0),(sil,0)],[(smr,1),(xred,0),(redneg,1),(xray,0)]]
 WORDS=[w[0] for _,_,ws in LY for w in ws]; WF=[round(t*FPS) for t in WORDS]
-ALT={'a':'cdb','b':'acd','c':'adb','d':'acb'}; POSE={'a':(680,0),'b':(620,15),'c':(740,0),'d':(640,7)}
-CZ=[1.,1.13,1.03,1.20,1.07,1.15]
+ALT={'a':'cdb','b':'acd','c':'adb','d':'acb'}; POSE={'a':(800,0),'b':(700,15),'c':(880,0),'d':(740,7)}
+CZ=[1.,1.07,1.02,1.10,1.04,1.08]
 def word(fi):
     j=max([i for i,f in enumerate(WF) if f<=fi],default=-1); return j,(fi-WF[j] if j>=0 else 99)
 def plan(fi):
@@ -56,9 +56,14 @@ def plan(fi):
     return plain,0,0,j,a
 def camera(fi,j,a,beat):
     t=fi/FPS; z1=CZ[j%6] if j>=0 else 1.; z0=CZ[(j-1)%6] if j>0 else 1.; e=1-math.exp(-a*.55) if j>=0 else 1
-    z=z0+(z1-z0)*e+.0022*min(a,45)+.035*beat; kick=math.exp(-a*.42) if j>=0 else 0
-    s=(1 if j%2 else -1); return z+.10*kick,s*26*kick*math.cos(a*1.9),14*kick*math.sin(a*2.3)
+    z=z0+(z1-z0)*e+.0012*min(a,45)+.035*beat; kick=math.exp(-a*.42) if j>=0 else 0
+    s=(1 if j%2 else -1); return z+.09*kick,s*26*kick*math.cos(a*1.9),14*kick*math.sin(a*2.3)
+LENS=np.clip((RI*.990-RR)/2.2,0,1)[...,None]; EDGE_=(np.exp(-((RR/RI-.972)/.012)**2)*.20)[...,None]
 def treat(f,p,fi,cuts,beat):
+    """the circle itself never moves: everything happens behind the lens"""
+    f=np.clip(treat_(f,p,fi,cuts,beat),0,1); w=np.clip((RR/RI-.62)/.38,0,1)[...,None]; f=f*(1-w)+w*np.stack([zoom(f[...,0],1.010,(CX,CY)),f[...,1],zoom(f[...,2],.990,(CX,CY))],2)   # colour fringes near the rim
+    return (f*(1-.45*w**3)+EDGE_*(.4+f))*LENS
+def treat_(f,p,fi,cuts,beat):
     look,_,q,j,a=plan(fi); f=look(f,p,q); z,dx,dy=camera(fi,j,a,beat)
     if look is plain and beat>.12:                              # beat echo: a faint red/white ghost swelling out of the picture
         gh=zoom(f,1.05+.16*(1-beat)); l=levels(lum(gh),.25,.9); f=1-(1-np.clip(f,0,1))*(1-(l*beat*.42)[...,None]*(RED if int(fi/FPS/.4405)%2 else np.ones(3,np.float32)))

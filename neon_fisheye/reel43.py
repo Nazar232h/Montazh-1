@@ -1,10 +1,10 @@
-"""4:3 cut: spinning vinyl disc, small undistorted performer, cutaways. usage as render.py (needs WORKDIR/mix.wav from sfx.py)"""
+"""4:3 cut: round fisheye, performer in the middle of it, kinetic lyrics. usage as render.py (needs WORKDIR/mix.wav from sfx.py)"""
 import sys,os,math,subprocess as sp,numpy as np,cv2
 from multiprocessing import Pool
 from PIL import Image,ImageDraw,ImageFont
 import render as r
 from render import blur,samp,grade,back,over,fnoise,starpoly,poly,N1,N2,ICE,YEL,WHT,RED,BLU,BLK,src,WK,HERE,FPS,END,BEATS
-W,H=1440,1080; DO=1040; RO=DO/2; DI=852; RI=DI/2; CX,CY=720,540
+W,H=1440,1080; DO=1040; RO=DO/2; DI=1044; RI=DI/2; CX,CY=720,540
 yy,xx=np.mgrid[0:DI,0:DI].astype(np.float32); U=(xx-RI+.5)/RI; V=(yy-RI+.5)/RI; RR=np.sqrt(U*U+V*V)
 th=math.radians(56); FS=np.tan(np.minimum(RR,1.02)*th)/math.tan(th)/np.maximum(RR,1e-4); BU,BV=U*FS,V*FS
 CM=np.clip((.992-RR)*RI/2,0,1); VIG=np.clip(1.06-.5*np.clip(RR,0,1)**5,0,1)
@@ -12,23 +12,23 @@ r.W,r.H,r.D,r.R=W,H,DI,RI
 # t0, kind, clip, background, height of source frame on screen(px), roll, extras.  kind: d=disc performer, f=full cutaway, c=cutaway on the disc, y=colour card
 # One shot per sung phrase, cut exactly where the phrase starts. Each take was picked because the mouth is in view for that
 # whole phrase (take b hides it too often). a = neon look; c,d = black-and-white look. 'cc' = a mirrored pair ("fooling myself").
-SH=[(0,'d','a','storm',680,0,{}),            # себебі
- (1.29,'d','d','storm',620,7,{}),            # тоқтатпасаң
- (2.29,'d','c','burst',820,0,{}),            # дер кезінде
- (3.71,'d','a','v1610',680,0,{}),            # мен де есімді
- (4.67,'d','d','v50951',620,7,{}),           # білмей кетем
- (6.04,'d','c','v52312',820,0,{}),           # бұл сезімді
- (6.96,'d','a','v50951',680,0,{}),           # еш сезімге
- (8.40,'d','d','v1610',620,7,{}),            # теңеуге
- (9.17,'d','c','v50951',820,0,{}),           # келмейді
- (10.17,'d','a','storm',680,0,{}),           # екен, суретіңнен
- (11.71,'d','c','v1610',690,0,{}),           # көзімді алмай
- (13.12,'d','a','burst',680,0,{}),           # күнде осылай
- (14.04,'d','cc','burst',720,0,{}),          # өзімді алдаймын
- (15.46,'d','a','storm',680,0,{}),           # табайықшы-ау
- (16.50,'d','d','storm',610,7,{}),           # бір амалын
- (17.62,'d','d','v50951',700,7,{}),          # бара жатыр
- (18.72,'d','c','burst',690,0,{})]           # төзім қалмай
+SH=[(0,'d','a','storm',800,0,{}),            # себебі
+ (1.29,'d','d','storm',740,7,{}),            # тоқтатпасаң
+ (2.29,'d','c','burst',980,0,{}),            # дер кезінде
+ (3.71,'d','a','v1610',800,0,{}),            # мен де есімді
+ (4.67,'d','d','v50951',740,7,{}),           # білмей кетем
+ (6.04,'d','c','v52312',980,0,{}),           # бұл сезімді
+ (6.96,'d','a','v50951',800,0,{}),           # еш сезімге
+ (8.40,'d','d','v1610',740,7,{}),            # теңеуге
+ (9.17,'d','c','v50951',980,0,{}),           # келмейді
+ (10.17,'d','a','storm',800,0,{}),           # екен, суретіңнен
+ (11.71,'d','c','v1610',830,0,{}),           # көзімді алмай
+ (13.12,'d','a','burst',800,0,{}),           # күнде осылай
+ (14.04,'d','cc','burst',800,0,{}),          # өзімді алдаймын
+ (15.46,'d','a','storm',800,0,{}),           # табайықшы-ау
+ (16.50,'d','d','storm',740,7,{}),           # бір амалын
+ (17.62,'d','d','v50951',790,7,{}),          # бара жатыр
+ (18.72,'d','c','burst',830,0,{})]           # төзім қалмай
 # lettering: four faces mixed (WORKDIR/type/): N NauryzRedKeds, M TD Mars, C Christopher, K brush marker. No outlines anywhere.
 N,M,C,K='nauryz.ttf','mars.otf','chris.ttf','marker.ttf'
 _f={}; _g={}
@@ -78,25 +78,14 @@ TS=.64      # overall text scale
 r.LY=[(a,b,[(t,w,fn,size_for(w,fn,wd*TS,hm*TS),col,x,y,fr,an) for t,w,fn,wd,hm,col,x,y,fr,an in ws]) for a,b,ws in LYR]
 def shot(t):
     k=max(i for i,s in enumerate(SH) if s[0]<=t+1e-4); return k,SH[k],(SH[k+1][0] if k+1<len(SH) else END)
-OMEGA=-9.                                     # deg/s, negative = counter-clockwise (40 s per turn)
-def spin(t): return OMEGA*t,0.
-
-def make_ring():
-    """transparent ring artwork that rotates: lyric text, red/blue arcs, ticks"""
-    n=DO; im=np.zeros((n,n,4),np.float32); q="себебі тоқтатпасаң • дер кезінде • мен де есімді білмей кетем • бұл сезімді • ".upper()
-    ft=ImageFont.truetype(f'{HERE}/fonts/Inter.ttf',34); L=sum(ft.getlength(c)+5 for c in q); rad=.902*RO; a=0
-    for ch in q:
-        w=ft.getlength(ch); g=Image.new('L',(80,80),0); ImageDraw.Draw(g).text((40-w/2,16),ch,font=ft,fill=255); g=np.asarray(g,np.float32)/255
-        a+=(w+5)/2/L*2*math.pi; x,y=n/2+rad*math.sin(a),n/2-rad*math.cos(a); c,s=math.cos(a),math.sin(a); M=np.float32([[c,-s,x-c*40+s*36],[s,c,y-s*40-c*36]])
-        m=cv2.warpAffine(g,M,(n,n))[...,None]; col=np.array(YEL if ch=='•' else WHT,np.float32)/255; m=m*.5; im=im*(1-m)+np.concatenate([col*m,m],2); a+=(w+5)/2/L*2*math.pi
-    for col,a0,a1,rr in ((RED,10,58,.963),(BLU,130,150,.963),(YEL,215,290,.963),(WHT,310,316,.963)):
-        m=np.zeros((n,n),np.float32); cv2.ellipse(m,(n//2,n//2),(int(rr*RO),)*2,0,a0,a1,1.,9,cv2.LINE_AA); m=m[...,None]; im=im*(1-m)+np.concatenate([np.array(col,np.float32)/255*m,m],2)
-    return im
-RING=make_ring(); ry,rx=np.mgrid[0:DO,0:DO].astype(np.float32); rU,rV=(rx-RO+.5)/RO,(ry-RO+.5)/RO; rR=np.sqrt(rU**2+rV**2); rA=np.arctan2(rV,rU)
-RM=np.clip((.997-rR)*RO/1.5,0,1); GROOVE=.5+.5*np.sin(rR*RO*1.55)
-def rot(im,deg,n,sm=0):
-    f=lambda d: cv2.warpAffine(im,cv2.getRotationMatrix2D((n/2-.5,n/2-.5),-d,1),(n,n),flags=cv2.INTER_LINEAR)
-    return f(deg) if abs(sm)<3 else sum(f(deg+sm*j/10) for j in range(-5,6))/11
+def spin(t): return 0.,0.
+# wide lens (170 deg) standing in a dark box room: real ray directions, so every straight line bends the way a fisheye bends it
+_a=np.minimum(RR,1.)*math.radians(85); _n=np.maximum(RR,1e-4); RX,RY,RZ=np.sin(_a)*U/_n,np.sin(_a)*V/_n,np.cos(_a)
+def room(t,beat):
+    X,Yt,Yb,Zb=1.75,1.05,1.25,4.2; e=1e-4; tx=X/np.maximum(np.abs(RX),e); ty=np.where(RY<0,Yt/np.maximum(-RY,e),Yb/np.maximum(RY,e)); tz=Zb/np.maximum(RZ,e); d=np.minimum(np.minimum(tx,ty),tz)
+    px,py,pz=RX*d,RY*d,RZ*d+t*1.1; w=.0042*d+.006; ln=lambda q,st:np.clip(1.6-np.abs((q/st+.5)%1-.5)*st/w,0,1)
+    side,flat,back_=(d==tx),(d==ty),(d==tz); g=np.where(side,np.maximum(ln(py-.1,.46),ln(pz,.58)),np.where(flat,np.maximum(ln(px,.5),ln(pz,.58)),np.maximum(ln(px,.5),ln(py-.1,.46))))
+    return g*np.clip(1.15-d*.20,.22,1)*(.55+.45*beat)
 def vframe(i,t,rate=1.): return cv2.imread(f'{WK}/bf/{i}_{min(64,1+int(t*FPS*rate)):03d}.jpg')[...,::-1].astype(np.float32)/255
 def look(im):
     """same ice-neon look for stock footage"""
@@ -104,24 +93,21 @@ def look(im):
     l=np.clip(l+.5*(l-blur(l,30,8)),0,1)**1.25; hot=np.clip(l-.62,0,1)*1.6; g=grade(l*.93)
     return 1-(1-g)*(1-np.clip((blur(hot,14,4)*.5+blur(hot,60,8)*.6)[...,None]*ICE,0,1))
 def mono(x): return np.repeat(x.mean(2,keepdims=True),3,2)
+PY=-.10       # height of the head centre in the circle (0 = middle)
 def person(c,t,h,roll,dx,flip,ph,zoom):
     """plain (undistorted) placement; frame edges melt away so the small bust never shows a hard crop"""
-    f,p,(hx,hy)=src(c,t); k=960/(h*.90*zoom); a=math.radians(ph); x,y=U*RI,V*RI; x,y=x*math.cos(a)+y*math.sin(a),-x*math.sin(a)+y*math.cos(a)
-    x=(x-dx*RI)*(-1 if flip else 1); drop=(float(np.clip(1.02*RI*math.sqrt(1-dx*dx*.8)-((927-hy)/k+.05*RI),0,.26*RI)) if c in 'cd' else 0); y=y-.05*RI-drop; b=math.radians(roll); mx=hx+k*(x*math.cos(b)-y*math.sin(b)); my=hy+30+k*(x*math.sin(b)+y*math.cos(b))
+    f,p,(hx,hy)=src(c,t); k=960/(h*.90*zoom); a=math.radians(ph); q=1+.34*np.clip(RR,0,1.1)**2; x,y=U*q*RI,V*q*RI; x,y=x*math.cos(a)+y*math.sin(a),-x*math.sin(a)+y*math.cos(a)
+    x=(x-dx*RI)*(-1 if flip else 1); y=y-PY*RI; b=math.radians(roll); mx=hx+k*(x*math.cos(b)-y*math.sin(b)); my=hy+30+k*(x*math.sin(b)+y*math.cos(b))
     f=cv2.GaussianBlur(f,(0,0),.55*k/1.6); f=cv2.remap(f,mx,my,cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).astype(np.float32)/255
-    p=cv2.remap(p,mx,my,cv2.INTER_LINEAR).astype(np.float32)/255; p=np.clip((p-.12)/.8,0,1)
-    sm=lambda v:np.clip(v,0,1)**2*(3-2*np.clip(v,0,1)); fd=sm((957-my)/90)*sm((mx-4)/110)*sm((1276-mx)/110); p=p*fd
+    p=cv2.remap(p,mx,np.minimum(my,944),cv2.INTER_LINEAR).astype(np.float32)/255; p=np.clip((p-.12)/.8,0,1)
+    sm=lambda v:np.clip(v,0,1)**2*(3-2*np.clip(v,0,1)); fd=sm((1500-my)/420)*sm((mx-4)/110)*sm((1276-mx)/110); p=p*fd
     if c in 'cd': l=f@np.array([.22,.70,.08],np.float32); l=np.clip((l-.035)/(.56 if c=='c' else .52),0,1)**.95   # red light: green channel keeps the hoodie black, face bright
     else: l=f@np.array([.42,.43,.15],np.float32); l=np.clip((l-.04)/.60,0,1)**.95
-    l=np.clip(l+.5*(l-blur(l,14,2)),0,1); return np.clip(l+.6*(l-blur(l,1.6)),0,1),p,fd
+    l=np.clip(l+.5*(l-blur(l,14,2)),0,1); l=l*np.clip(1-(my-925)/330,.12,1); return np.clip(l+.6*(l-blur(l,1.6)),0,1),p,fd
 def disc(t,k,s,a,dur,beat):
     _,kind,c,bg,h,roll,ex=s; w,ph=spin(t); w0,p0=spin(max(0,t-1/FPS)) if a>1/FPS else (w,ph); om=(w+ph)-(w0+p0); ang=w+ph
     R_=math.radians(ang); ca,sa=math.cos(R_),math.sin(R_); zoom=1+.04*a/dur
-    full=np.zeros((H,W,3),np.float32); ox,oy=CX-DO//2,CY-DO//2; ix,iy=CX-DI//2,CY-DI//2
-    # vinyl
-    n=samp(N2,(rA-R_)*163+700,rR*900); shine=(np.clip(np.cos(2*(rA-.6)),0,1)**9+.35*np.clip(np.cos(2*(rA-2.1)),0,1)**14)
-    v=(.05+.05*GROOVE+.10*n*GROOVE+shine*(.30+.50*GROOVE)*(.55+.9*n))*(1+.35*beat); full[oy:oy+DO,ox:ox+DO]=grade(np.clip(v,0,1)*.85)*RM[...,None]
-    reg=full[oy:oy+DO,ox:ox+DO]; rg=rot(RING,ang,DO,om*.5); reg[:]=reg*(1-rg[...,3:])+rg[...,:3]*(.80+.35*np.clip(shine,0,1))[...,None]
+    full=np.zeros((H,W,3),np.float32); ix,iy=CX-DI//2,CY-DI//2
     # picture on the disc, turning with it
     pu,pv=BU*ca+BV*sa,-BU*sa+BV*ca; r.PU,r.PV=pu,pv; gl=0
     if kind=='c' or str(bg).startswith('v'):
@@ -137,13 +123,7 @@ def disc(t,k,s,a,dur,beat):
         im=np.ascontiguousarray(B,np.float32).copy(); g=back(a/.16+.3); q=np.random.RandomState(st).uniform(-5,5,(4,2)); ww,hh=.40*RI*g,.62*RI*g
         poly(im,np.array([[RI-ww,RI-hh],[RI+ww,RI-hh],[RI+ww*.96,RI+hh],[RI-ww*1.03,RI+hh]])+q,tuple(float(z)/255 for z in ex['card'])); B=im
     sub=full[iy:iy+DI,ix:ix+DI]; m=CM[...,None]; sub[:]=sub*(1-m)+np.clip(B,0,1)*VIG[...,None]*m
-    rim_=np.exp(-((RR-.992)/.005)**2)[...,None]*(.45+.3*beat); sub[:]=sub+rim_*ICE
-    # tonearm
-    j=math.sin(t*1.3)*2; hx,hy=CX+.945*RO*math.cos(.52),CY+.945*RO*math.sin(.52)+j
-    pts=np.array([[1372,96],[1352,470],[hx+34,hy-58],[hx,hy]])
-    for wd,cl in ((20,(.02,.03,.06)),(12,(.55,.78,.90)),(4,(.95,1.,1.))): cv2.polylines(full,[np.round(pts*16).astype(np.int32)],False,cl,wd,cv2.LINE_AA,4)
-    cv2.circle(full,(1372,96),44,(.05,.09,.16),-1,cv2.LINE_AA); cv2.circle(full,(1372,96),44,(.55,.78,.90),4,cv2.LINE_AA); cv2.circle(full,(1372,96),14,tuple(x/255 for x in RED),-1,cv2.LINE_AA)
-    d=pts[3]-pts[2]; d=d/np.linalg.norm(d); nrm=np.array([-d[1],d[0]]); hd=np.array([pts[2]+nrm*15,pts[2]-nrm*15,pts[3]-nrm*12+d*8,pts[3]+nrm*12+d*8]); poly(full,hd,(.98,.82,.12))
+    g=room(t,beat); sub[:]=1-(1-np.clip(sub,0,1))*(1-np.clip((g*.50+blur(g,7,2)*.55)*CM,0,1)[...,None]*np.array([.55,.82,1.],np.float32))
     bw=kind=='d' and c[0] in 'cd'
     if bw: full=mono(full); sub=full[iy:iy+DI,ix:ix+DI]; sub[:]=sub*(1-.45*CM[...,None]); full=full*.9; sub=full[iy:iy+DI,ix:ix+DI]
     tint=np.ones(3,np.float32) if bw else ICE
@@ -165,7 +145,7 @@ def disc(t,k,s,a,dur,beat):
             z=q*(6.5+(4 if sil else 0)); fl=np.maximum(fl,cv2.remap(sm,gx+(nh-.5)*z*2.4,gy+z*(.35+1.1*nk),cv2.INTER_LINEAR)*(1-q/8.5))
         fd=fd**3; rim=rim*fd; fl=cv2.resize(fl,(DI,DI))*(1-p)*fd*np.clip((n3*.6+nz*.6-.38)*2.6,0,1)
         # drifting fog hides where the bust ends
-        fog=np.clip((V-.30)*2.0,0,1)*np.clip((samp(N1,xx*.9+t*120,yy*1.5+60)*1.3+samp(N2,xx*.7-t*90,yy+400)*.6-.62),0,1)
+        fog=np.clip((V-.50)*1.7,0,1)*np.clip((samp(N1,xx*.9+t*120,yy*1.5+60)*1.3+samp(N2,xx*.7-t*90,yy+400)*.6-.62),0,1)
         pl=np.clip(.40+.62*l+rim*.6,0,1.1) if sil else np.clip(l*.96+rim*.9,0,1.15)
         LAST['p']=p*CM; pm=(p*CM)[...,None]; gp=np.repeat(np.clip(l*.94+rim*.30,0,1)[...,None],3,2) if bw else grade(pl); sub[:]=sub*(1-pm)+gp*pm
         hot=(rim*.55+fl*(1 if sil else .85)+p*np.clip(l-.8,0,1)*.7+(p*.2 if sil else 0))*CM
