@@ -121,6 +121,65 @@ def cutaway(n, h, cx, word, wx, wy, size, gam=1., seed=1, drop=0, flip=False):
         lobster(c, word, wx, wy, size, t-.02); return c
     f.cut = True; return f
 
+# ---------- drawn concert crowd for the line about the fans ----------
+def person(m, x, y, s, pose, sw, lights, hair=0):
+    """One silhouette; (x, y) is the chin, s the head height. Arms sway by sw."""
+    def P(px, py): return (int((x+px*s)*8), int((y+py*s)*8))
+    def limb(a, b, w0, w1):
+        a, b = np.float32(a), np.float32(b); d = b-a; q = np.float32([-d[1], d[0]])/(np.hypot(*d)+1e-6)
+        cv2.fillPoly(m, [np.int32([P(*v) for v in (a+q*w0, b+q*w1, b-q*w1, a-q*w0)])], 1., cv2.LINE_AA, 3)
+        for c, w in ((a, w0), (b, w1)): cv2.circle(m, P(*c), int(w*s*8), 1., -1, cv2.LINE_AA, 3)
+    def hand(c, a, k):
+        u = np.float32([math.sin(a), -math.cos(a)]); v = np.float32([u[1], -u[0]])*k; c = np.float32(c)
+        limb(c, c+u*.20, .125, .135)
+        for j, ln in zip((-1.05, -.36, .33, 1.0), (.25, .33, .31, .24)): b = c+u*.24+v*j*.095; limb(b, b+(u+v*j*.16)*ln, .043, .033)
+        limb(c+u*.06-v*.1, c+u*.2-v*.30, .05, .036)
+    cv2.ellipse(m, P(0, -.47), (int(.37*s*8), int(.5*s*8)), 0, 0, 360, 1., -1, cv2.LINE_AA, 3)
+    for e in (-1, 1): cv2.ellipse(m, P(e*.37, -.42), (int(.06*s*8), int(.12*s*8)), 0, 0, 360, 1., -1, cv2.LINE_AA, 3)
+    limb((0, -.1), (0, .35), .19, .24)
+    def poly(pts): cv2.fillPoly(m, [np.int32([P(*v) for v in pts])], 1., cv2.LINE_AA, 3)
+    poly([(-.2, .1), (-.34, .3), (-.72, .44), (-.93, .66), (-1, 1.1), (-.95, 4), (.95, 4), (1, 1.1), (.93, .66), (.72, .44), (.34, .3), (.2, .1)])
+    if hair == 1:                                                   # long hair
+        cv2.ellipse(m, P(0, -.5), (int(.46*s*8), int(.56*s*8)), 0, 0, 360, 1., -1, cv2.LINE_AA, 3); poly([(-.46, -.5), (-.52, .1), (-.42, .55), (.42, .55), (.52, .1), (.46, -.5)])
+    elif hair == 2:                                                 # cap
+        poly([(-.4, -.55), (-.36, -.9), (-.15, -1.05), (.15, -1.05), (.36, -.9), (.41, -.62), (.74, -.58), (.72, -.5), (.38, -.5)])
+    elif hair == 3: cv2.circle(m, P(.03, -1.08), int(.2*s*8), 1., -1, cv2.LINE_AA, 3)          # bun
+    elif hair == 4:                                                 # messy crop
+        poly([(-.42, -.45), (-.47, -.75), (-.36, -.8), (-.38, -1), (-.2, -.97), (-.12, -1.13), (.04, -1.0), (.18, -1.12), (.24, -.95), (.4, -.95), (.37, -.78), (.47, -.68), (.41, -.45)])
+    if pose == 0: return
+    for e in ((-1, 1) if pose == 2 else (1,) if pose in (1, 3) else (-1,)):
+        el = (e*(1.06+.1*sw*e), -.12); wr = (e*.78+.34*sw, -1.22); a = .25*sw+e*.06
+        limb((e*.74, .55), el, .19, .145); limb(el, wr, .145, .095)
+        if pose == 3:                                               # phone torch held up
+            limb(wr, (wr[0]+.02, wr[1]-.14), .11, .13); q = cv2.boxPoints(((float(x+(wr[0]+.05)*s), float(y+(wr[1]-.42)*s)), (.36*s, .70*s), 8*sw))
+            cv2.fillPoly(m, [np.int32(q*8)], 1., cv2.LINE_AA, 3); lights.append((x+(wr[0]+.05)*s, y+(wr[1]-.60)*s, s))
+        else: hand(wr, a, e)
+def crowd(u, t):
+    T = t+10.27; beat = ((T-10.31)/.473) % 1; hop = math.sin(math.pi*beat)**.8; kick = math.exp(-beat*5)
+    sm = smoke()[int(200-70*t):int(200-70*t)+H, int(60+90*t):int(60+90*t)+W]
+    haze = (.035+.30*sm**1.4)*(.35+1.1*np.exp(-(((xx-W*.62)/760)**2+((yy-610)/360)**2)))
+    c = np.repeat(haze[..., None], 3, 2)
+    for j, (x0, a0, sp, wd, red) in enumerate([(200, .34, 1.9, .050, 1), (560, .10, 2.5, .042, 0), (900, -.08, 2.1, .046, 1), (1260, -.36, 2.7, .05, 0)]):
+        a = a0+.20*math.sin(T*sp+j*1.7); dy = yy+70; d = np.abs((xx-x0)*math.cos(a)-dy*math.sin(a))/(18+wd*dy*1.9)
+        l = np.exp(-d**2*1.6)*np.exp(-dy/820)*(.42+.38*kick)*(.55+.75*sm); c += l[..., None]*(RED*1.25 if red else np.float32([.85, .85, .85]))
+    for k, (n, s, y, tone, sp, bl) in enumerate([(19, 46, 742, .15, 21, 1.1), (12, 82, 850, .07, 33, .6), (7, 150, 1030, .012, 52, 0)]):
+        m = np.zeros((H, W), np.float32); r = np.random.default_rng(40+k); li = []
+        for i in range(-1, n+1):
+            ph = r.uniform(0, 1); x = (i+.5+r.uniform(-.2, .2))*W/n; am = r.uniform(.55, 1.15); rise = (1-ease((t-.02-.05*ph)*4))*s*1.6
+            pose = int(r.choice([0, 1, 2, 2, 3, 4], p=[.12, .2, .2, .13, .2, .15])); hp = math.sin(math.pi*((beat+.12*ph) % 1))**.8
+            person(m, x+math.sin(T*3.1+ph*6)*s*.06, y+r.uniform(-.25, .35)*s-hp*sp*am+rise, s*r.uniform(.9, 1.1), pose, math.sin(T*6.6+ph*1.5)*.75, li, (i*3+k) % 5)
+        if bl: m = cv2.GaussianBlur(m, (0, 0), bl)
+        m = np.clip(m, 0, 1); gl = np.clip(blur(m, 10+4*k), 0, 1)*(.34+.25*kick); rim = cv2.GaussianBlur(cv2.warpAffine(m, np.float32([[1, 0, -2-2.2*k], [0, 1, -2-1.8*k]]), (W, H)), (0, 0), .8+.4*k)
+        for l in (gl, rim*(.8 if k else .55)): l = l[..., None]; c = c*(1-l)+RED*l
+        c = c*(1-m[..., None])+tone*m[..., None]
+        for lx, ly, ls in li:                                        # torches: hot core, halo, short flare
+            f = .8+.2*math.sin(T*13+lx); q = ((xx-lx)**2+(yy-ly)**2)/ls**2
+            g = (1.3*np.exp(-q*130)+.50*np.exp(-q*9)+.16*np.exp(-q*1.1)+.35*np.exp(-np.abs(yy-ly)/ls*26-np.abs(xx-lx)/ls*1.1))*f
+            c += g[..., None]*np.float32([.93, .97, 1])
+    if t > .6: shards(c, t-.6, 77, (W*.6, 760))
+    return c
+crowd.cut = True
+
 # ---------- timeline ----------
 SHOTS = [
  (0.00, 1.77, clip('mir', 1.2, .5, .44, 1, .95)),
@@ -132,7 +191,7 @@ SHOTS = [
  (6.57, 7.73, split('melon.png', .52, .42, .78, .965, 830)),
  (7.73, 9.17, clip('cam', 4.9, .5, .452, .95, .93)),
  (9.17, 10.27, cutaway('mum', 860, 904, 'Кровь', 70, 250, 240, .95, 23)),
- (10.27, 11.63, photo('friends.jpg', .53, .69, .86, .78, punch=(.60, .86))),
+ (10.27, 11.63, crowd),
  (11.63, 13.42, clip('mir', 3.3, .5, .34, .95, .88)),
  (13.42, 14.35, photo('melon.png', .5, .42, .98, .92)),
  (14.35, 15.23, cutaway('friends', 1000, 930, 'Моя', 80, 330, 290, .8, 31)),
@@ -150,13 +209,14 @@ TYPE = [
  (4.57, 5.70, 'grot', 128, L, 880, WHITE, [(4.57, 'поддерживали')]), (5.07, 5.70, 'grot', 128, L, 996, WHITE, [(5.07, 'все'), (5.40, ' мои')]),
  (6.57, 7.73, 'grot', 162, L-14, 530, INK, [(6.57, 'моя')]), (7.13, 7.73, 'grot', 162, L-14, 690, INK, [(7.13, 'семья,')]),
  (7.73, 9.17, 'grot', 128, L, 880, WHITE, [(7.73, 'люди,'), (8.03, ' в которых')]), (8.57, 9.17, 'grot', 128, L, 996, WHITE, [(8.57, 'течёт'), (8.90, ' моя')]),
- (10.27, 11.63, 'grot', 138, L, 748, WHITE, [(10.27, 'преданных')]), (10.87, 11.63, 'grot', 138, L, 876, WHITE, [(10.87, 'фанатов,')]), (11.27, 11.63, 'grot', 138, L, 1004, WHITE, [(11.27, 'кстати,')]),
+ (10.27, 11.63, 'grot', 138, L, 200, WHITE, [(10.27, 'преданных')]), (10.87, 11.63, 'grot', 250, L-8, 428, WHITE, [(10.87, 'фанатов,')]), (11.27, 11.63, 'grot', 110, L, 550, WHITE, [(11.27, 'кстати,')]),
  (11.63, 13.42, 'script', 116, None, 822, WHITE, [(11.63, 'я'), (11.90, ' тоже'), (12.27, ' считаю')]), (12.63, 13.42, 'caps', 168, None, 1010, WHITE, [(12.63, 'СЕМЬЁЙ')]),
  (13.42, 14.35, 'gar', 46, None, 985, CREAM, [(13.42, 'Музыка и люди, которые были рядом')]),
  (15.23, 16.95, 'gar', 46, None, 985, CREAM, [(15.23, 'Музыка и люди, которые были рядом')]),
 ]
-CUES = [3.73, 7.13, 12.63]                                            # mid-shot light kicks
+CUES = [3.73, 7.13, 10.87, 12.63]                                            # mid-shot light kicks
 def draw_type(c, t):
+    todo = []                                                        # shade everything first, then set the type on top
     for s, e, fn, sz, x, y, col, ws in TYPE:
         if not s <= t < e: continue
         tr = {'grot': -.045, 'caps': -.015, 'script': -.035}.get(fn, 0); whole = ''.join(w for _, w in ws if _ <= t)
@@ -170,7 +230,8 @@ def draw_type(c, t):
         if col != INK:                                               # soft local shade keeps white type readable
             cv2.rectangle(sh, (int(x0/4), int((y-sz*.62)/4)), (int((x0+w)/4), int((y-sz*.05)/4)), .66, -1)
             c *= (1-cv2.resize(cv2.GaussianBlur(sh, (0, 0), 5+sz/14), (W, H)))[..., None]
-        for m, gx, gy, k in items: put(c, m, gx, gy, np.float32(col[::-1])/255, k)
+        todo += [(m, gx, gy, np.float32(col[::-1])/255, k) for m, gx, gy, k in items]
+    for q in todo: put(c, *q)
 @lru_cache(None)
 def logo():
     m = Image.new('L', (W, H)); d = ImageDraw.Draw(m); f = ImageFont.truetype(f'{WORK}/fonts/{F["lob"]}.ttf', 250)
@@ -241,7 +302,9 @@ if __name__ == '__main__':
             while len(fr) % 4: fr.append(fr[0]*0)
             cv2.imwrite(f'{WORK}/stills43.jpg', np.vstack([np.hstack(fr[j:j+4]) for j in range(0, len(fr), 4)])); sys.exit()
         n = int(DUR*FPS); q = 16; cuts = [n*k//q for k in range(q+1)]
-        parts = list(ex.map(chunk, [(k, cuts[k], cuts[k+1]) for k in range(q)]))
+        only = {int(v) for v in sys.argv[sys.argv.index('--parts')+1].split(',')} if '--parts' in sys.argv else set(range(q))
+        list(ex.map(chunk, [(k, cuts[k], cuts[k+1]) for k in sorted(only)]))    # --parts 8,9 re-renders just those
+        parts = [f'{WORK}/p43_{k}.mp4' for k in range(q)]
     open(f'{WORK}/l43.txt', 'w').write(''.join(f"file '{os.path.abspath(p)}'\n" for p in parts))
     subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{WORK}/l43.txt', '-i', f'{WORK}/audio.wav', '-map', '0:v', '-map', '1:a',
         '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', str(DUR), '-movflags', '+faststart', OUT])
