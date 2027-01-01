@@ -10,4 +10,4 @@
 В `edit.py`: `SHOTS` — планы, `CUTS` — перебивки, `TXT` — все титры с таймингом.
 Шрифты: Great Vibes, Bad Script, Montserrat Alternates (лицензия OFL, `fonts/`).
 
-Полная версия (95 с): `NOTEXT=1 python3 full.py work outb all` — чистый слой, `captions.py outb outt all` — титры по словам песни, `full.py work sound mix.wav` — звук с тихими эффектами.
+Полная версия (95 с): `NOTEXT=1 python3 full.py work outb all` — чистый слой, `captions.py work outb outt all` — динамика (`fx.py`) и титры, каждое слово на своём времени, `full.py work sound mix.wav` — звук с тихими эффектами.

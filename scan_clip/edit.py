@@ -138,13 +138,18 @@ _gc={}
 def glyphs(txt,k,s):
     """слово -> альфа-маска; «қ/Қ/ң» в каллиграфическом = к/К/н + свой хвостик"""
     if (txt,k,s) in _gc:return _gc[txt,k,s]
-    sub={'қ':'к','Қ':'К','ң':'н'} if k=='gv' else {};F=font(k,s);base=''.join(sub.get(c,c) for c in txt);tr=-.055*s if k in('ma','mi') else 0;im=Image.new('L',(int(len(txt)*s*1.1+s*2),int(s*2.2)));d=ImageDraw.Draw(im);x=s*.6;y=s*1.45
+    AC={'Ń':'N','Ǵ':'G','ǵ':'g'};sub={**AC,**({'қ':'к','Қ':'К','ң':'н'} if k=='gv' else {})};F=font(k,s);base=''.join(sub.get(c,c) for c in txt);tr=-.055*s if k in('ma','mi') else 0;im=Image.new('L',(int(len(txt)*s*1.1+s*2),int(s*2.2)));d=ImageDraw.Draw(im);x=s*.6;y=s*1.45
     if tr:
-        for c in base:d.text((x,y),c,font=F,fill=255,anchor='ls');x+=F.getlength(c)+tr
+        for c,o in zip(base,txt):
+            d.text((x,y),c,font=F,fill=255,anchor='ls')
+            if o in AC:m=x+F.getlength(c)*.5+s*(.10 if k=='mi' else 0);h=y-s*(.78 if o!='ǵ' else .62);d.line([(m-s*.03,h),(m+s*.10,h-s*.13)],fill=255,width=max(3,int(s*.085)))
+            x+=F.getlength(c)+tr
     else:
         d.text((x,y),base,font=F,fill=255,anchor='ls')
         for i,c in enumerate(txt):
-            if c in sub:
+            if c in AC:
+                m=x+F.getlength(base[:i+1])-F.getlength(base[i])*.45;h=y-s*.34;d.line([(m,h),(m+s*.08,h-s*.10)],fill=255,width=max(2,int(s*.022)))
+            elif c in sub:
                 e=x+F.getlength(base[:i+1])-s*.05;t=np.linspace(0,1,14)
                 for q in t:r=s*(.022-.013*q);cx=e-s*.03*q-s*.10*q*q;cy=y-s*.01+s*.17*q;d.ellipse([cx-r,cy-r,cx+r,cy+r],fill=255)
     a=np.asarray(im,np.float32)/255;ys,xs=np.where(a>0);a=a[:,max(0,xs.min()-8):xs.max()+9];_gc[txt,k,s]=(a,y);return _gc[txt,k,s]
