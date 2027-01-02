@@ -1,5 +1,5 @@
 import sys,cv2,numpy as np,subprocess,random
-from shots import *; from grade import *; import text,chat
+from shots import *; from grade import *; import text,chat,cut
 cv2.setNumThreads(1)
 OW,OH=1080,1920; CT,CB=90,1530; T=text.build()
 #      zoom0 zoom1 cx cy
@@ -20,16 +20,20 @@ def layer(img,t,which,z):
         sh=cv2.warpAffine(sh,np.float32([[1,0,off],[0,1,off]]),(W2,H2))
         sl=(slice(Y0-y0,Y1-y0),slice(X0-x0,X1-x0)); r=img[Y0:Y1,X0:X1]
         r*=1-(sh[sl]*a*.6)[...,None]; mm=(m[sl]*a)[...,None]; r*=1-mm; r+=mm*w['c']
-def run(i,only=None):
+def run(i,only=None,seg=None):
     fa,fb,c,t0=rng(i); A=np.load(f'matte/{i}.npy',mmap_mode='r'); cap=cv2.VideoCapture(f'src/{c}.mp4'); cap.set(1,t0); g=None
-    if only is None: p=subprocess.Popen(f'ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s {OW}x{CB-CT} -r 30000/1001 -i - -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v libx264 -threads 1 -preset veryfast -crf 12 -colorspace bt709 -color_primaries bt709 -color_trc bt709 out/{i:02d}.mp4'.split(),stdin=subprocess.PIPE)
+    if only is None: p=subprocess.Popen(f'ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s {OW}x{CB-CT} -r 30000/1001 -i - -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v libx264 -threads 1 -preset veryfast -crf 12 -colorspace bt709 -color_primaries bt709 -color_trc bt709 sh/{seg}.mp4'.split(),stdin=subprocess.PIPE)
     n=fb-fa
     for k in range(n):
         ok,f=cap.read(); assert ok
         gg=gain(f,A[k]); g=gg if g is None else g*.9+gg*.1
         if only is not None and k not in only: continue
+        if seg is not None:
+            _,sa,sb,pz=cut.frames(seg)
+            if fa+k<sa: continue
+            if fa+k>=sb: break
         t=(fa+k)/FPS; im=grade(f,A[k],g)
-        z0,z1,cx,cy=Z[i]; u=k/n; z=z0+(z1-z0)*u; s=1.5*z
+        z0,z1,cx,cy=Z[i]; u=k/n; z=(z0+(z1-z0)*u)*(pz if seg is not None else 1); s=1.5*z
         M=np.float32([[s,0,cx*OW-cx*720*s],[0,s,cy*OH-cy*1280*s]])
         im=cv2.warpAffine(im,M,(OW,OH),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); im=np.clip(im,0,1)
         bl=cv2.GaussianBlur(im,(0,0),1.6); im=np.clip(im+(im-bl)*.5,0,1)*VG
@@ -50,4 +54,5 @@ def run(i,only=None):
     if only is None: p.stdin.close(); p.wait(); print('done',i,flush=True)
 if __name__=='__main__':
     for a in sys.argv[1:]:
-        i,_,ks=a.partition(':'); run(int(i),set(map(int,ks.split(','))) if ks else None)
+        if a[0]=='s': run(cut.CUT[int(a[1:])][0],None,int(a[1:]))
+        else: i,_,ks=a.partition(':'); run(int(i),set(map(int,ks.split(','))))
