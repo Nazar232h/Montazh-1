@@ -129,6 +129,6 @@ def sing(cv, c, i, mid=None, z=1.06, dx=0, dy=0, dark=.42, mono=False):
     if mid: mid(cv)
     cv *= 1-a; cv += f*a*1.04
 
-def bloom(cv, k=.28):
+def bloom(cv, k=.10):
     s = cv2.resize(cv, (W//4, H//4), interpolation=cv2.INTER_AREA); s = np.clip(s-185, 0, None)*3
     s = cv2.GaussianBlur(s, (0, 0), 7)+cv2.GaussianBlur(s, (0, 0), 24); return cv+cv2.resize(s, (W, H))*k
