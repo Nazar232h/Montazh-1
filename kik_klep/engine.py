@@ -18,7 +18,10 @@ def premul(pil):
     return np.dstack([a[...,2::-1]*al,a[...,3]]).round().astype(np.uint8)
 @lru_cache(None)
 def font(sz,name="Oswald",wg=700):
-    f=ImageFont.truetype(f"{S}/fonts/{name}.ttf",sz); f.set_variation_by_axes([wg]); return f
+    f=ImageFont.truetype(f"{S}/fonts/{name}.ttf",sz)
+    try: f.set_variation_by_axes([wg])
+    except OSError: pass                                  # static font
+    return f
 def fit(text,w,name="Oswald",wg=700): return int(200*w/font(200,name,wg).getlength(text))
 @lru_cache(600)
 def glyph(ch,sz,col,style,sy,name,wg):
@@ -41,6 +44,15 @@ def glyph(ch,sz,col,style,sy,name,wg):
     if sy!=1: out=cv2.resize(out,(w,int(h*sy)),interpolation=cv2.INTER_CUBIC)
     cap=f.getbbox("Н"); cy=(p+(cap[1]+cap[3])/2)*sy     # vertical centre of cap height
     return out,w/2,cy
+@lru_cache(None)
+def phrase(text,sz,col,name,wg,bold,style):              # whole word as one texture: keeps joined handwriting intact
+    f=font(sz,name,wg); p=int(sz*.45); w=int(f.getlength(text))+2*p; a_,d_=f.getmetrics(); h=a_+d_+2*p
+    im=Image.new("L",(w,h)); ImageDraw.Draw(im).text((p,p),text,font=f,fill=255,stroke_width=bold)
+    a=np.asarray(im).astype(np.float32)/255; c=np.array(rgb(col)[::-1],np.float32)
+    if style=="glow": g=np.maximum(cv2.GaussianBlur(a,(0,0),sz*.09)*.9,cv2.GaussianBlur(a,(0,0),sz*.03)*.7); o=np.dstack([c*(a+g*(1-a))[...,None],(a+g*(1-a)*.5)*255])
+    elif style=="shadow": sh=cv2.GaussianBlur(np.roll(a,(5,5),(0,1)),(0,0),5)*.6; o=np.dstack([c*a[...,None],(a+sh*(1-a))*255])
+    else: o=np.dstack([c*a[...,None],a*255])
+    b=f.getbbox("н"); return o.clip(0,255).astype(np.uint8),w/2,p+(b[1]+b[3])/2
 @lru_cache(90)
 def man(clip,i,style,flip=False):
     n=len(glob.glob(f"{S}/cut/{clip}/*.webp")); i=max(0,min(n-1,i))
@@ -147,6 +159,19 @@ class Ctx:
                 k=int(ay); o=cut*expo((s.t-t0-.3)/.18)
                 s.plane(tex[:k],(x,y,z),(ax,ay),sc,rot,a*al,(lx-o,ly-o*.18,lz)); s.plane(tex[k:],(x,y,z),(ax,0),sc,rot,a*al,(lx+o,ly+o*.18,lz))
             else: s.plane(tex,(x,y,z),(ax,ay),sc,rot,a*al,(lx,ly,lz))
+    def script(s,text,x,y,w,col,t0,z=0,rot=(0,0,0),d=.3,name="GreatVibes",wg=700,bold=3,style="fill",al=1):
+        """handwritten word that writes itself on, left to right"""
+        u=(s.t-t0)/d
+        if u<=0: return
+        tex,ax,ay=phrase(text,fit(text,w,name,wg),col,name,wg,bold,style)
+        if u<1.15:
+            n=tex.shape[1]; e=smooth(u/1.15)*(n*1.25); m=np.clip((e-np.arange(n))/(n*.2),0,1)[None,:,None]; tex=(tex*m).astype(np.uint8)
+        s.plane(tex,(x,y,z),(ax,ay),1+.12*(1-expo(u)),rot,al)
+    def line(s,x,y,w,col,t0,z=0,rot=(0,0,0),th=9,d=.2):  # underline that shoots out from its left end
+        u=expo((s.t-t0)/d)
+        if s.t<=t0: return
+        c=np.array([*rgb(col)[::-1],255],np.uint8); t=np.zeros((20,104,4),np.uint8); t[4:16,2:102]=c
+        s.plane(t,(x,y,z),(2,10),(w*u/100+1e-3,th/12),rot,1,(-w/2,0,0))
     def man(s,clip,f0,x,sc,style="mono",z=0,bottom=640,fps=15,t0=0,flip=False,rot=(0,0,0),al=1,enter=None,d=.3):
         """head centre is tracked onto x; bottom edge pinned below the frame"""
         i=int(f0+max(0,s.t-t0)*fps); tex=man(clip,i,style,flip); hx=heads(clip); ax=hx[max(0,min(len(hx)-1,i))]; r=1-expo((s.t-t0)/d) if enter else 0
