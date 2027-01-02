@@ -3,7 +3,7 @@ import sys, subprocess, json, functools
 from typo import *
 from typo import _script
 HOOK, DUR = 3.0, 42.5      # хук идёт в t = −3…0, ролик длится HOOK + 39.5 с
-S0 = {'c1': 7.09, 'c2': 8.88, 'c3': 14.89, 'c5': 20.89, 'c6': 25.87, 'c7': 32.98}   # начало каждого клипа
+S0 = {'c0': 4.55, 'c1': 7.09, 'c2': 8.88, 'c3': 14.89, 'c5': 20.89, 'c6': 25.87, 'c7': 32.98}   # начало каждого клипа
 idx = lambda c, t: int(round((t-S0[c])*FPS))
 def grad(cv, y0=.55, k=.85): cv *= 1-k*np.clip((yy/H-y0)/(1-y0), 0, 1)[..., None].astype(np.float32)
 def side(cv, left=True, k=.8): cv *= 1-k*np.clip(1-xx/W*1.5 if left else xx/W*1.5-.5, 0, 1)[..., None].astype(np.float32)
@@ -25,20 +25,27 @@ def intro(cv, t):
         lock(cv, t+.06, ('p', k), (Wd(nm, k*.25),), W/2, 880, w, cool=1.5, push=0); put(cv, _script(sc, 105, (255, 44, 56)), W/2+w/2-60, 985, r=-6)
     else:
         foot(cv, 'cavA', t-4+.4, None, .3); lock(cv, t, 'y0', (Wd('1465', 4.0, 'g', .06),), W/2, 480, 1100, maxh=560)
-        script(cv, t, 4.25, 'Қазақ хандығы', W/2+220, 860, 150); ui(cv)
+        script(cv, t, 4.04, 'Қазақ хандығы', W/2+220, 860, 150, dur=.16); ui(cv)
 
-def s0(cv, t):   # Жау келгенде раз на раз да ата-баба
-    if t < 5.75: foot(cv, 'cavA', .5+t-5, None, .5); lock(cv, t, 's0a', (Wd('ЖАУ', 4.95, 'r'), Wd('КЕЛГЕНДЕ', 5.21)), W/2, 560, 860, tilt=(6, -20, -3))
-    elif t < 6.24: foot(cv, 's0', t-4.95+.1, None, .62, z=1.1, con=1.3); side(cv, False); lock(cv, t, 's0b', ([Wd('РАЗ', 5.75), Wd('НА', 5.97, 'r')], Wd('РАЗ', 6.07)), 1020, 560, 640, tilt=(0, 22, 2))
+def crowd(c, t, names, t0):   # предки поднимаются за спиной
+    foot(c, 'cavC', t-t0+.1, None, .3); c[:] = cv2.GaussianBlur(c, (0, 0), 4)
+    for i, (n, x, h) in enumerate(names): e = ease((t-t0-i*.1)/.3); put(c, cutout(n, None, True, h), x, H-h/2+60+(1-e)*420, 1+.05*(t-t0), a=.85*min(1, e*1.4))
+def s0(cv, t):   # Жау келгенде раз на раз да ата-баба — один дубль: голова поднимается ровно к слову «Жау»
+    i = idx('c0', t)
+    if t < 5.75:
+        def back(c): foot(c, 'cavA', .2+t-4.5, None, .2+.3*ease((t-4.9)/.2), z=1.04+.1*(t-4.5)); c[:] = cv2.GaussianBlur(c, (0, 0), 3); ghost(c, t, 4.95, 'ЖАУ', 400, 700, a=.9, track=.08)
+        sing(cv, 'c0', i, back, z=1.42+.16*(t-4.5)+.1*ease((t-4.95)/.15)*(t >= 4.95), dx=-60); cv *= .55+.45*ease((t-4.5)/.5); grad(cv, .58)
+        lock(cv, t, 's0a', ([Wd('ЖАУ', 4.95, 'r'), Wd('КЕЛГЕНДЕ', 5.21)],), W/2, 905, 980, tilt=(8, 0, 0))
+    elif t < 6.24: sing(cv, 'c0', i, z=1.95, dx=-380, dy=40, dark=.3); side(cv, False); lock(cv, t, 's0b', ([Wd('РАЗ', 5.75), Wd('НА', 5.97, 'r')], Wd('РАЗ', 6.07)), 1040, 540, 600, tilt=(0, 22, 2))
     else:
-        foot(cv, 'cavC', t-6.1, None, .3); put(cv, cutout('horseback', None, True, 1000), 330+30*(t-6.2), 600)
-        lock(cv, t, 's0c', ([Wd('ДА', 6.24, 'd'), Wd('АТА', 6.55)], Wd('БАБА', 6.84, 'r')), 960, 560, 800, tilt=(0, 18, 2))
+        sing(cv, 'c0', i, lambda c: crowd(c, t, [('kenesary', 250, 900), ('ablai', 1200, 900)], 6.24), z=1.5, dx=-60); grad(cv, .58)
+        lock(cv, t, 's0c', ([Wd('ДА', 6.24), Wd('АТА', 6.55), Wd('БАБА', 6.84, 'r')],), W/2, 905, 940, tilt=(8, 0, 0))
 
-def s1(cv, t):   # Сып-смело тұрып берді қасқайып
-    i = idx('c1', t)
-    if t < 7.98: sing(cv, 'c1', i, lambda c: ghost(c, t, 7.2, 'СЫП', 430, 700)); grad(cv, .6); lock(cv, t, 's1a', ([Wd('СЫП', 7.22), Wd('СМЕЛО', 7.44)],), W/2, 905, 900, tilt=(8, 0, 0)); ui(cv)
-    elif t < 8.5: sing(cv, 'c1', i, dx=330, z=1.1, dark=.3); side(cv, True); lock(cv, t, 's1b', (Wd('ТҰРЫП', 7.98), Wd('БЕРДІ', 8.28)), 420, 540, 640, tilt=(0, -24, -2))
-    else: sing(cv, 'c1' if t < 8.95 else 'c2', i if t < 8.95 else idx('c2', t), lambda c: ghost(c, t, 8.5, 'ҚАСҚАЙЫП', 440, 620, a=.95, track=.06), mono=True, dark=.35); grad(cv, .6); lock(cv, t, 's1c', (Wd('ҚАСҚАЙЫП', 8.52),), W/2, 910, 800, tilt=(8, 0, 0))
+def s1(cv, t):   # Сып-смело тұрып берді қасқайып — тот же дубль до «қасқайып»
+    i = idx('c0', t)
+    if t < 7.98: sing(cv, 'c0', i, lambda c: ghost(c, t, 7.2, 'СЫП', 400, 700), z=1.62, dx=-50); grad(cv, .6); lock(cv, t, 's1a', ([Wd('СЫП', 7.22), Wd('СМЕЛО', 7.44)],), W/2, 905, 900, tilt=(8, 0, 0)); ui(cv)
+    elif t < 8.5: sing(cv, 'c0', i, dx=300, z=1.6, dark=.3); side(cv, True); lock(cv, t, 's1b', (Wd('ТҰРЫП', 7.98), Wd('БЕРДІ', 8.26)), 400, 540, 600, tilt=(0, -24, -2))
+    else: sing(cv, 'c1' if t < 8.95 else 'c2', idx('c1' if t < 8.95 else 'c2', t), lambda c: ghost(c, t, 8.5, 'ҚАСҚАЙЫП', 440, 620, a=.95, track=.06), mono=True, dark=.35); grad(cv, .6); lock(cv, t, 's1c', (Wd('ҚАСҚАЙЫП', 8.52),), W/2, 910, 800, tilt=(8, 0, 0))
 
 def s2(cv, t):   # Бұл сөзімді Әл-Фараби, Қашқари, Дулати
     if t < 9.72: sing(cv, 'c2', idx('c2', t), dark=.5, z=1.1, dx=-120); grad(cv, .5); lock(cv, t, 's2a', ([Wd('БҰЛ', 9.0), Wd('СӨЗІМДІ', 9.22)],), W/2, 870, 1060, tilt=(8, 0, 0)); return
@@ -153,10 +160,10 @@ def hook(cv, t):
         if t < -.3: lock(cv, t, 'hk2', ([Wd('СЕН', -3), Wd('КІМНІҢ', -3), Wd('ҰРПАҒЫСЫҢ?', -3, 'r')],), W/2, 860, 1120, push=0)
 
 WORDS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'words.json')))
-SC = [(-9, hook), (0, intro), (4.95, s0), (7.2, s1), (8.98, s2), (11.54, s3), (12.95, s4), (14.97, s5), (17.03, s6), (18.47, s7), (20.95, s8), (23.45, s9), (25.97, s10), (29.0, s11), (33.1, s12), (34.42, s13), (36.92, end)]
+SC = [(-9, hook), (0, intro), (4.5, s0), (7.2, s1), (8.98, s2), (11.54, s3), (12.95, s4), (14.97, s5), (17.03, s6), (18.47, s7), (20.95, s8), (23.45, s9), (25.97, s10), (29.0, s11), (33.1, s12), (34.42, s13), (36.92, end)]
 CALM = (29.0, 33.1)
 HITS = [-3.0, -2.5, -2.0, -1.5, 0., 4.0, 4.95, 7.2, 8.5, 9.72, 10.44, 10.96, 14.47, 15.48, 18.5, 20.22, 22.71, 23.5, 25.23, 28.22, 33.15, 33.78, 35.24, 35.7, 36.2]
-CUTS = [s[0] for s in SC[2:] if s[0] != 29.0]+[0., 8.5, 15.72, 22.7, 28.2]
+CUTS = [s[0] for s in SC[2:] if s[0] not in (4.5, 29.0)]+[0., 4.95, 8.5, 15.72, 22.7, 28.2]
 def render(i):
     t = i/FPS-HOOK+1e-4; cv = np.zeros((H, W, 3), np.float32); [s for s in SC if s[0] <= t][-1][1](cv, t); cv = bloom(cv)
     if CALM[0] <= t < CALM[1]: return finish(cv, i)
