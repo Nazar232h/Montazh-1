@@ -1,7 +1,8 @@
-"""Render the whole lyric as one static left-aligned block: block.py out.png"""
+"""Render the whole lyric as one static left-aligned block: block.py out.png [width height size step]"""
 import sys
 from PIL import Image, ImageDraw, ImageFont
-W,H,SIZE,STEP,S = 1440,1080,33,39,3
+W,H,SIZE,STEP = map(int,sys.argv[2:6]) if len(sys.argv)>2 else (1440,1080,33,39)
+S = 3
 LINES = ['BALNOUR - JARYQ','',
          'Желбіреген желкенім',
          'Жол салады арманға',
