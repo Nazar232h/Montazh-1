@@ -1,8 +1,8 @@
-"""Сцены ролика «1465». t=0 — за 5 с до куплета; доли бита ровно каждые 0.5 с (120 BPM)."""
-import sys, subprocess, json
+"""Сцены ролика «1465». t=0 — начало песни (перед ним хук −3…0), куплет с t=5; доли бита ровно каждые 0.5 с (120 BPM)."""
+import sys, subprocess, json, functools
 from typo import *
 from typo import _script
-DUR = 38.5
+HOOK, DUR = 3.0, 42.5      # хук идёт в t = −3…0, ролик длится HOOK + 39.5 с
 S0 = {'c1': 7.09, 'c2': 8.88, 'c3': 14.89, 'c5': 20.89, 'c6': 25.87, 'c7': 32.98}   # начало каждого клипа
 idx = lambda c, t: int(round((t-S0[c])*FPS))
 def grad(cv, y0=.55, k=.85): cv *= 1-k*np.clip((yy/H-y0)/(1-y0), 0, 1)[..., None].astype(np.float32)
@@ -72,7 +72,7 @@ def s6(cv, t):   # Ұлт жолында, кілт қолында — кадр �
     else: lock(cv, t, 's6b', ([Wd('КІЛТ', 17.77, 'r'), Wd('ҚОЛЫНДА', 17.97)],), W/2+90, 860, 760)
 
 def s7(cv, t):   # 1465 барлығын бастайды
-    foot(cv, 'rideA', t-18.5+.4, None, .34); lock(cv, t, 's7', ([Wd(d, x, 'g', 0) for d, x in zip('1465', (18.48, 18.73, 19.05, 19.25))],), W/2, 400, 1100, maxh=540, push=.03, cool=.5)
+    foot(cv, 'rideA', t-18.5+.4, None, .34); lock(cv, t, 's7', ([Wd(d, x, 'g', 0) for d, x in zip('1465', (18.48, 18.85, 19.06, 19.25))],), W/2, 400, 1100, maxh=540, push=.03, cool=.5)
     lock(cv, t, 's7b', (Wd('БАРЛЫҒЫН', 19.7, 's', .3),), W/2, 820, 900, push=.02); script(cv, t, 20.22, 'бастайды', W/2+240, 955, 170)
 
 def s8(cv, t):   # Жыр шумақтарын түнімен жазып терлейм
@@ -126,15 +126,39 @@ def s13(cv, t):  # Біліп жүр, менің атам Жәнібек пен 
 
 def end(cv, t):
     foot(cv, 'cara', t-36.9+.6, None, .9); put(cv, cutout('kj', None, True, 1000), W/2+360, 620+60*(1-ease((t-36.92)/.4)), a=ease((t-36.9)/.3))
-    lock(cv, t, 'end', (Wd('1465', 36.95, 'g', .06),), 430, 470, 680, cool=.4); script(cv, t, 37.25, 'Қазақ хандығы', 470, 720, 125); ui(cv); cv *= 1-max(0, min(1, (t-37.95)/.5))
+    lock(cv, t, 'end', (Wd('1465', 36.95, 'g', .06),), 430, 470, 680, cool=.4); ui(cv)
+    if t < 38.2: script(cv, t, 37.25, 'Қазақ хандығы', 470, 720, 125)
+    else: script(cv, t, 38.2, 'Ал сен ше?', 440, 730, 155, dur=.35)     # вопрос зрителю → ролик замыкается на хук
+
+# −3…0 c: хук. Взгляд в камеру + вопрос, потом глаза певца и предков чередуются всё быстрее
+GAZE = {'ablai': .90, 'bogenbai2': .67, 'u_farabi': .69, 'abulkhair': .64, 'shokan': .62, 'karasai3': .71, 'margulan2': .70}      # имя: масштаб, чтобы расстояние между глаз совпало
+FLIP = [-1.5, -1.25, -1., -.875, -.75, -.667, -.583, -.5, -.433, -.367]   # моменты смены лиц
+@functools.lru_cache(30)
+def me(i, fw):
+    im = cv2.imread(f'{WORK}/hook/e_{i:02d}.png'); s = fw*W/(.30*im.shape[1]); ex, ey = EYES[i]
+    o = cv2.warpAffine(im, np.float32([[s, 0, W/2-ex*s], [0, s, .40*H-ey*s]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+    g = (o @ np.float32([.3, .5, .2]))[..., None]; o = o*.25+g*.75; o = cv2.addWeighted(o, 1.6, cv2.GaussianBlur(o, (0, 0), 3), -.6, 0); return np.clip((o-105)*1.35+92, 0, 255)
+EYES = {7: (578, 400), 8: (568, 395), 9: (563, 393), 10: (567, 393), 11: (568, 395), 12: (582, 400)}      # середина между глазами в кадре
+def hook(cv, t):
+    p = 7+min(4.99, (t+3)*2.2); i, u = int(p), p % 1
+    if t < -1.5:
+        cv[:] = me(i, .46)*(1-u)+me(i+1, .46)*u; zoom(cv, 1+.07*(t+3), .40); cv *= (1-.55*np.clip(((xx-W/2)/820)**2+((yy-.42*H)/640)**2, 0, 1))[..., None].astype(np.float32); grad(cv, .48, .97)
+        lock(cv, t, 'hk', ([Wd('СЕН', -3.3), Wd('КІМНІҢ', -2.5)], Wd('ҰРПАҒЫСЫҢ?', -2.0, 'r')), W/2, 800, 980, tilt=(8, 0, 0), push=.02)
+    else:
+        k = max(n for n, x in enumerate(FLIP) if x <= t); own = k in (0, 2, 4) or t >= FLIP[-1]; n = list(GAZE)[max(0, (k-1)//2 if k < 5 else k-3)]
+        im = me(i, .62).copy() if own else face(n, 1., GAZE[n], .40).copy(); zoom(im, 1+.05*(t+1.5), .40)
+        h = 215*(1 if t < -.3 else max(0, 1-((t+.3)/.16))**1.5); m = (np.abs(yy-.40*H) < h)[..., None]; cv[:] = im*m     # щель с глазами захлопывается перед ударом
+        for s in (-1, 1):
+            if h > 4: cv2.line(cv, (0, int(.40*H+s*h)), (W, int(.40*H+s*h)), (235, 235, 235), 2)
+        if t < -.3: lock(cv, t, 'hk2', ([Wd('СЕН', -3), Wd('КІМНІҢ', -3), Wd('ҰРПАҒЫСЫҢ?', -3, 'r')],), W/2, 860, 1120, push=0)
 
 WORDS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'words.json')))
-SC = [(0, intro), (4.95, s0), (7.2, s1), (8.98, s2), (11.54, s3), (12.95, s4), (14.97, s5), (17.03, s6), (18.47, s7), (20.95, s8), (23.45, s9), (25.97, s10), (29.0, s11), (33.1, s12), (34.42, s13), (36.92, end)]
+SC = [(-9, hook), (0, intro), (4.95, s0), (7.2, s1), (8.98, s2), (11.54, s3), (12.95, s4), (14.97, s5), (17.03, s6), (18.47, s7), (20.95, s8), (23.45, s9), (25.97, s10), (29.0, s11), (33.1, s12), (34.42, s13), (36.92, end)]
 CALM = (29.0, 33.1)
-HITS = [4.0, 4.95, 7.2, 8.5, 9.72, 10.44, 10.96, 14.47, 15.48, 18.5, 20.22, 22.71, 23.5, 25.23, 28.22, 33.15, 33.78, 35.24, 35.7, 36.2]
-CUTS = [s[0] for s in SC[1:] if s[0] != 29.0]+[8.5, 15.72, 22.7, 28.2]
+HITS = [-3.0, -2.5, -2.0, -1.5, 0., 4.0, 4.95, 7.2, 8.5, 9.72, 10.44, 10.96, 14.47, 15.48, 18.5, 20.22, 22.71, 23.5, 25.23, 28.22, 33.15, 33.78, 35.24, 35.7, 36.2]
+CUTS = [s[0] for s in SC[2:] if s[0] != 29.0]+[0., 8.5, 15.72, 22.7, 28.2]
 def render(i):
-    t = i/FPS+1e-4; cv = np.zeros((H, W, 3), np.float32); [s for s in SC if s[0] <= t][-1][1](cv, t); cv = bloom(cv)
+    t = i/FPS-HOOK+1e-4; cv = np.zeros((H, W, 3), np.float32); [s for s in SC if s[0] <= t][-1][1](cv, t); cv = bloom(cv)
     if CALM[0] <= t < CALM[1]: return finish(cv, i)
     d = min([t-h for h in HITS if t >= h] or [9]); sh = 9*max(0, 1-d/.18); sp = int(11*max(0, 1-d/.13)); fl = None
     for a in CUTS:
@@ -142,7 +166,7 @@ def render(i):
     return finish(cv, i, sh, sp, fl)
 if __name__ == '__main__':
     if sys.argv[1] == 'still':
-        for x in sys.argv[3:]: cv2.imwrite(f'{sys.argv[2]}/f_{float(x):06.2f}.jpg', cv2.resize(render(int(float(x)*FPS)), (720, 540), interpolation=cv2.INTER_AREA))
+        for x in sys.argv[3:]: cv2.imwrite(f'{sys.argv[2]}/f_{float(x):06.2f}.jpg', cv2.resize(render(round((float(x)+HOOK)*FPS)), (720, 540), interpolation=cv2.INTER_AREA))
     else:
         a, b, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
         p = subprocess.Popen(f'ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s {W}x{H} -r {FPS} -i - -c:v libx264 -preset veryfast -crf 12 -threads 1 -pix_fmt yuv420p {out}'.split(), stdin=subprocess.PIPE)
