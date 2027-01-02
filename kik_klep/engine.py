@@ -140,6 +140,7 @@ class Ctx:
         K=np.array([[F,0,W/2],[0,F,H/2],[0,0,1.]]); s.L.append((tex,K@np.stack([X,Y,O],1),al))
     def word(s,text,x,y,w,col,t0,z=0,rot=(0,0,0),anim="rise",dt=.035,d=.28,style="fill",sy=1.25,al=1,name="Oswald",wg=700,track=0,cut=0):
         if s.t<t0: return
+        dt=min(dt,.07/max(1,len(text)-1)); d=min(d,.15)      # the whole word must be readable on its sung onset
         sz=fit(text,w,name,wg); f=font(sz,name,wg); L=f.getlength(text)+track*(len(text)-1)
         for i,ch in enumerate(text):
             if ch==" ": continue
@@ -161,7 +162,7 @@ class Ctx:
             else: s.plane(tex,(x,y,z),(ax,ay),sc,rot,a*al,(lx,ly,lz))
     def script(s,text,x,y,w,col,t0,z=0,rot=(0,0,0),d=.3,name="GreatVibes",wg=700,bold=3,style="fill",al=1):
         """handwritten word that writes itself on, left to right"""
-        u=(s.t-t0)/d
+        u=(s.t-t0)/min(d,.15)
         if u<=0: return
         tex,ax,ay=phrase(text,fit(text,w,name,wg),col,name,wg,bold,style)
         if u<1.15:

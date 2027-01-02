@@ -41,11 +41,11 @@ def s4(c,t):
     c.word("БАСЫМЕН",110,-395,940,RED,3.46,z=90,rot=(0,-6,3),anim="drop",dt=.035,sy=1.1)
     c.script("Кел",-470,-190,400,INK,3.08,z=10,rot=(0,10,-8),d=.25,bold=3)
     c.word("әкетіп",500,-150,330,INK,3.88,rot=(0,-16,-5),anim="right",dt=.025,**SB)
-    c.script("жатыр",505,-50,380,CREAM,4.32,z=-10,rot=(0,-16,-5),style="shadow",**LO)
+    c.script("жатыр",505,-50,380,CREAM,4.28,z=-10,rot=(0,-16,-5),style="shadow",**LO)
     if t>=5.0:
         for x,sg in ((-500,"left"),(500,"right")): c.man("a2",16,x,.68,"half",z=40,bottom=610,t0=5.0,enter=sg,d=.25)
     c.man("a2",3,0,1.2,bottom=620,t0=3.08,enter="left",d=.3,fps=9)
-    c.word("АҒАЙЫН",-60,290,820,CREAM,4.66,z=-30,rot=(0,0,-4),anim="left",dt=.025,style="shadow",sy=.72)
+    c.word("АҒАЙЫН",-60,290,820,CREAM,4.62,z=-30,rot=(0,0,-4),anim="left",dt=.025,style="shadow",sy=.72)
     c.script("ағайын",70,395,780,GOLD,5.0,z=-50,rot=(0,0,-6),d=.25,style="shadow",**LO)
     return YEL
 def s5(c,t):
@@ -104,13 +104,13 @@ def s9(c,t):
     c.word("ОҚ",-520,-170,290,CREAM,13.27,rot=(0,16,-5),anim="left",dt=.02,d=.16,sy=1.3,style="glow")
     c.script("та бар",-515,40,330,CREAM,13.46,rot=(0,12,-8),d=.2,style="shadow",**LO)
     c.word("ОТ",520,-170,290,GOLD,13.86,rot=(0,-16,5),anim="right",dt=.02,d=.16,sy=1.3,style="shadow")
-    c.script("та бар",520,40,330,CREAM,14.04,rot=(0,-12,4),d=.2,style="shadow",**LO)
-    c.word("оттамадым",0,385,1180,CREAM,14.34,z=-30,rot=(-5,0,-3),anim="slam",dt=.02,d=.18,style="shadow",**IT); c.line(0,470,1130,RED,14.5,z=-30,rot=(-5,0,-3),th=14)
+    c.script("та бар",520,40,330,CREAM,13.94,rot=(0,-12,4),d=.2,style="shadow",**LO)
+    c.word("оттамадым",0,385,1180,CREAM,14.28,z=-30,rot=(-5,0,-3),anim="slam",dt=.02,d=.18,style="shadow",**IT); c.line(0,470,1130,RED,14.5,z=-30,rot=(-5,0,-3),th=14)
     return "#0C0808"
 def s10(c,t):
     c.script("Кушаю",-420,-355,530,INK,14.90,z=20,rot=(0,8,-7),d=.28,bold=3)
     c.word("БЕШ",480,-290,400,RED,15.27,z=20,rot=(0,-14,5),anim="slam",dt=.03,d=.2,sy=1.45)
-    c.word("[строго]",-490,-195,400,RED,15.49,rot=(0,12,-6),anim="slam",dt=.0,d=.16,**IT)
+    c.word("[строго]",-490,-195,400,RED,15.45,rot=(0,12,-6),anim="slam",dt=.0,d=.16,**IT)
     c.man("a1",27,0,1.25,bottom=620,t0=14.86)
     u=back((t-15.27)/.3,1.2)
     if t>15.27: c.spr("plate",0,462+800*(1-u)+6*math.sin(t*9),.84,z=-40,rot=(0,0,2*math.sin(t*5)))
@@ -120,8 +120,8 @@ def s10(c,t):
 def s11(c,t):
     u=expo((t-16.6)/.25); c.spr("sun",0,-110,(1.6*u+.01,1.6*u+.01),z=260,rot=(0,0,t*14))
     c.man("a3",10,0,1.25,"color",bottom=640,t0=16.5,enter="up",d=.2)
-    c.script("Мен",-445,-295,440,CREAM,16.62,rot=(0,10,-7),d=.16,bold=4,style="shadow")
-    c.word("ҚАЗАҚПЫН",0,355,1190,GOLD,16.78,z=-40,rot=(-6,0,-3),anim="front",dt=.014,d=.18,sy=.95,style="shadow")
+    c.script("Мен",-445,-295,440,CREAM,16.58,rot=(0,10,-7),d=.16,bold=4,style="shadow")
+    c.word("ҚАЗАҚПЫН",0,355,1190,GOLD,16.66,z=-40,rot=(-6,0,-3),anim="front",dt=.014,d=.18,sy=.95,style="shadow")
     return SKY
 def s12(c,t):
     bits(c,t,40,31); u=clamp((t-17.24)/2.35)
@@ -133,23 +133,25 @@ def s12(c,t):
 # scene, start, exit transition vector (dx,dy,dz,droll), sway roll
 SC=[(s1,0,(0,0,700,-14)),(s2,2.0,(0,0,800,0)),(s3,2.72,(0,0,0,0)),(s4,3.08,(1700,0,0,0)),(s5,5.40,(-1700,0,0,0)),(s6,7.16,(0,0,700,16)),
     (s7,8.82,(1700,0,0,0)),(s8,10.02,(-1700,0,0,0)),(s8b,11.18,(0,0,800,-12)),(s9,12.58,(0,0,700,0)),(s10,14.86,(1700,0,0,0)),(s11,16.60,(0,0,350,6)),(s12,17.20,(0,0,0,0))]
-TR=.13
+TR=.11
+LEAD=.13   # picture runs ahead of the sound so text is complete when the word is sung
 def camera(k,t):
     t0=SC[k][1]; t1=SC[k+1][1] if k+1<len(SC) else END; u=(t-t0)/(t1-t0)
-    x=14*math.sin(t*1.7+k); y=8*math.sin(t*2.3+k); z=5+60*u+32*beat(t); r=1.1*math.sin(t*1.3+k*2)   # slow push-in + beat punch
-    hv=(t1-t)/TR; tv=(t-t0)/(TR+.1)
+    x=14*math.sin(t*1.7+k); y=8*math.sin(t*2.3+k); z=5+60*u+32*beat(t-LEAD); r=1.1*math.sin(t*1.3+k*2)   # slow push-in + beat punch
+    hv=(t1-t)/TR; tv=(t-t0)/(TR+.04)
     if hv<1: q=(1-hv)**2.2; d=SC[k][2]; x+=d[0]*q*.8; z+=d[2]*q; r+=d[3]*q
     if k and tv<1:
         q=(1-tv)**3; d=SC[k-1][2]; x-=d[0]*q*.8; z-=d[2]*q*.45; r-=d[3]*q*.7
     if SC[k][0] is s7: r+=-9*back((t-9.40)/.25)*(t>9.40)+18*back((t-9.64)/.25)*(t>9.64)
     if SC[k][0] is s3 or (SC[k][0] is s9 and t>14.34): a=26*(1 if k==2 else math.exp(-(t-14.34)*5)); x+=a*math.sin(t*83); y+=a*math.cos(t*71)
-    if k==len(SC)-1: z+=500*smooth((t-19.15)/.47)**2
+    if k==len(SC)-1: z+=500*smooth((t-19.28)/.47)**2
     return x,y,z,r
 def sub(t):
     k=max(i for i,s in enumerate(SC) if s[1]<=t+1e-6); c=Ctx(t,camera(k,t)); bg=SC[k][0](c,t); return draw(c,bg)
 def frame(i):
     t=i/FPS
     if t>=END: return np.zeros((H,W,3),np.uint8)
+    t+=LEAD
     k=max(j for j,s in enumerate(SC) if s[1]<=t+1e-6); t0=SC[k][1]; t1=SC[k+1][1] if k+1<len(SC) else 99
     n=12 if (t1-t<TR or (k and t-t0<TR+.05)) else 2; hi=min(t1-1e-3,t+.55/FPS)
     cv=sum(sub(t+(hi-t)*j/n) for j in range(n))/n
