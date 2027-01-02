@@ -63,53 +63,58 @@ def ring(c,t,t0,t1,cx,cy,rx,ry):                      # marker ellipse drawn by 
     for i in range(n-1):cv2.line(j,tuple(int(v*8) for v in P[i]),tuple(int(v*8) for v in P[i+1]),1,int(6+4*math.sin(i/n*math.pi)),cv2.LINE_AA,3)
     c[:]=c*(1-j[...,None])+j[...,None]*np.array(BLU[::-1],np.float32)/255
 # ---------- pictures ----------
+ZK=[(0,1.0),(9.3,1.8),(18.4,1.08),(26.2,1.85),(31.2,1.0)]
+def Z(t):                                             # one continuous slow zoom under the whole song, never resets at a cut
+    for (a,x),(b,y) in zip(ZK,ZK[1:]):
+        if t<=b:u=(t-a)/(b-a);return math.exp(math.log(x)+(math.log(y)-math.log(x))*(.5-.5*math.cos(math.pi*u)))
+    return ZK[-1][1]
 def fbox(si,A,clip=(0,0,W,H)):
     p=face[si]@A[:,:2].T+A[:,2];a,b=p.min(0),p.max(0);return (max(a[0],clip[0]),max(a[1],clip[1]),min(b[0],clip[2]),min(b[1],clip[3]))
-def room(t,z,dy=0):
-    si=S0+int(t*FPS);z=z*(1+.014*kick(t));A,k=cam(NX[si],NY[si]+dy,z);g,_=plate(si,A,k)
+def room(t):
+    si=S0+int(t*FPS+.5);A,k=cam(NX[si],NY[si]+35,Z(t));g,_=plate(si,A,k)
     FB.append(fbox(si,A));return g
 def eyes(t,t0,i):                                 # one short hit: the stare punches in on every beat
-    si=S0+int(t*FPS);f=cv2.rotate(EYE.get(int((i*1.45+(t-t0)*.6)*30)),cv2.ROTATE_90_COUNTERCLOCKWISE)
-    n=beat(t)[0]-beat(t0)[0];k=(1.34,1.52,1.72,1.5)[n%4]*(1+.05*kick(t));e=ease((t-t0)/.10)
-    M=np.float32([[k,0,W/2-(640+(0,0,-16,0)[n%4])*k],[0,k,400-345*k]])
+    si=S0+int(t*FPS+.5);f=cv2.rotate(EYE.get(int((i*1.45+(t-t0)*.6)*30)),cv2.ROTATE_90_COUNTERCLOCKWISE)
+    k=1.34*1.13**(t-t0);e=ease((t-t0)/.10)
+    M=np.float32([[k,0,W/2-640*k],[0,k,400-345*k]])
     b=warp(f,M,border=cv2.BORDER_REFLECT_101).astype(np.float32)/255
     Y1=int(min(H-60,720*k+400-345*k-25));lo=np.clip((yy-(Y1-100))/90,0,1)[...,None];b[Y1:]=b[Y1-60:Y1].mean(0);b=b*(1-lo)+cv2.GaussianBlur(b,(0,0),45)*lo
-    A,kk=cam(665,480,1.);g,m=plate(si,A,kk);z=.94*(1+.02*kick(t));P=np.float32([[z,0,(1-z)*W/2],[0,z,(1-z)*H]])
+    A,kk=cam(665,480,1.);g,m=plate(si,A,kk);z=.94*1.035**(t-t0);P=np.float32([[z,0,(1-z)*W/2],[0,z,(1-z)*H]])
     g=warp(g,P);m=warp(m,P,border=cv2.BORDER_CONSTANT);sm=cv2.GaussianBlur(warp(m,np.float32([[1.03,0,-62],[0,1.03,-8]]),border=cv2.BORDER_CONSTANT),(0,0),11)
     FB.append(fbox(si,P[:,:2]@A+np.float32([[0,0,P[0,2]],[0,0,P[1,2]]])));m=m[...,None]
     return (b*(1-.55*sm)[...,None]*(.35+.65*e)*(1-m)+g*m).astype(np.float32)
-def grid(t,P):
-    si=S0+int(t*FPS);o=np.zeros((H,W,3),np.float32);u=beat(t)[1];q=1+.05*out3(u/.45)
+def grid(t,P,t0):
+    si=S0+int(t*FPS+.5);o=np.zeros((H,W,3),np.float32);q=1.045**(t-t0)
     for x,y,w,h,c,z,d in P:
         o[y:y+h,x:x+w]=np.clip(crop(si,c[0],c[1],z*q,w,h,d)/1.02,0,1);kk=max(w/1280*z*q,h/960,w/1280)
         cx=min(max(c[0],w/2/kk),1280-w/2/kk);cy=min(max(c[1],h/2/kk),960-h/2/kk);FB.append(fbox(max(si+d,0),np.float32([[kk,0,x+w/2-cx*kk],[0,kk,y+h/2-cy*kk]]),(x,y,x+w,y+h)))
     return o
 G=6;h3=(H-2*G)//3;w2=(W-G)//2;w3=(W-2*G)//3
 def cuts(t):                                          # instrumental gap: one layout per beat
-    si=S0+int(t*FPS);f=face[si];e=f[[33,263]].mean(0);mo=f[[13,14]].mean(0);N=(NX[si],NY[si]);n=beat(t)[0]-beat(9.29)[0]
+    si=S0+int(t*FPS+.5);f=face[si];e=f[[33,263]].mean(0);mo=f[[13,14]].mean(0);N=(NX[si],NY[si]);n=beat(t)[0]-beat(9.29)[0]
     if n==0:P=[(0,0,W,h3,e,6.4,0),(0,h3+G,W,h3,(mo[0],mo[1]-6),5.6,0),(0,2*(h3+G),W,h3,(N[0],830),2.4,0)]
     elif n==1:P=[(0,0,w2,H,(e[0]-5,e[1]+40),8,0),(w2+G,0,w2,H,(N[0],N[1]+40),3,0)]
     elif n==2:P=[(0,0,W,H,(e[0],e[1]+30),3.6,0)]
     else:P=[(0,0,w2,H,(N[0],N[1]+40),3,0),(w2+G,0,w2,H,(e[0]+5,e[1]+40),8,0)]
-    return grid(t,P)
+    return grid(t,P,9.29)
 def shot(t):
     if t<5.67:
-        return room(t,2.05-.75*ease(t/5.67),20)
+        return room(t)
     if t<7.01:return eyes(t,5.67,0)
-    if t<9.29:return room(t,1.75-.15*(t-7.01)/2.28,45)
+    if t<9.29:return room(t)
     if t<11.05:return cuts(t)
-    if t<12.98:return room(t,1.38+.08*(t-11.05),60)
+    if t<12.98:return room(t)
     if t<14.74:return eyes(t,12.98,1)
     if t<16.42:
-        si=S0+int(t*FPS);o=grid(t,[(i*(w3+G),0,w3,H,(NX[si],NY[si]+25),6.3,-6*(2-i)) for i in range(3)])
+        si=S0+int(t*FPS+.5);o=grid(t,[(i*(w3+G),0,w3,H,(NX[si],NY[si]+25),6.3,-6*(2-i)) for i in range(3)],14.74)
         for i,b in enumerate((14.75,15.26,15.74)):o[:,i*(w3+G):i*(w3+G)+w3]*=.22+.78*ease((t-b)/.10)
         return o
-    if t<20.22:return room(t,1.06+.20*ease((t-16.42)/3.8),40)
+    if t<20.22:return room(t)
     if t<21.59:return eyes(t,20.22,2)
-    if t<23.85:return room(t,1.8-.18*(t-21.59)/2.26,45)
+    if t<23.85:return room(t)
     if t<25.7:
-        si=S0+int(t*FPS);e=face[si,[33,263]].mean(0);o=grid(t,[(0,0,w2,H,(e[0]-5,e[1]+62),4.7,0),(w2+G,0,w2,H,(NX[si],NY[si]+40),3,0)]);o[:,w2:]*=.3+.7*ease((t-24.33)/.1);return o
-    return room(t,1.95-.95*ease((t-25.7)/5.3),50*(1-ease((t-25.7)/5.3)))
+        si=S0+int(t*FPS+.5);e=face[si,[33,263]].mean(0);o=grid(t,[(0,0,w2,H,(e[0]-5,e[1]+62),4.7,0),(w2+G,0,w2,H,(NX[si],NY[si]+40),3,0)],23.85);o[:,w2:]*=.3+.7*ease((t-24.33)/.1);return o
+    return room(t)
 BASE=984
 @lru_cache(128)
 def drop(txt,n,s):                                    # ink top relative to the baseline
@@ -143,7 +148,7 @@ def frame(n):
     o=o+sum(a*math.exp(-(t-b)/.07) for b,a in FL if 0<=t-b<.5)*np.float32(.55)
     o=np.clip(o+(GR[n%6]*.008)[...,None],0,1).astype(np.float32)
     lyrics(o,t)
-    j=np.random.default_rng(n//2).normal(0,.7,2);o=cv2.warpAffine(o,np.float32([[1,0,j[0]],[0,1,j[1]]]),(W,H),borderMode=cv2.BORDER_REPLICATE)*RM
+    o=o*RM
     o*=ease((DUR-.05-t)/1.0)
     return (np.clip(o,0,1)*255+np.random.default_rng(n).random((H,W,1))*.999).clip(0,255).astype(np.uint8)
 if __name__=="__main__":
