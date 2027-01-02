@@ -4,6 +4,8 @@ from functools import lru_cache
 from PIL import Image,ImageDraw,ImageFont
 import render as R
 from render import W,H,FPS,face,NX,NY,ease,out3,xx,yy,warp,plate,cam,crop,blit,screen,RM,GR,EYE,WHT,YEL,PINK
+R.G,R.G2=R.Vid('work/plain.mp4'),R.Vid('work/plain.mp4')          # natural colours, no grade
+FB,TB=[],[]                                                        # face / text boxes of the current frame, for --check
 OFF=5.539; DUR=31.0; TOTAL=int(DUR*FPS); S0=round(OFF*FPS)           # the clip is a sing-along to this exact recording
 B=[.21,.7,1.16,1.63,2.04,2.48,2.93,3.37,3.81,4.25,4.71,5.2,5.67,6.13,6.57,7.01,7.48,7.94,8.41,8.85,9.29,9.75,10.22,10.68,11.05,11.63,12.07,12.54,12.98,13.42,13.86,14.3,14.74,15.26,15.72,16.14,16.58,17.04,17.51,17.93,18.39,18.83,19.32,19.74,20.22,20.69,21.15,21.59,22.04,22.52,22.96,23.41,23.85,24.33,24.8,25.24,25.7,26.17,26.61,27.07,27.54,27.98,28.42,28.86,29.3]
 GRN=(200,255,170);BLU=(36,92,235)
@@ -61,32 +63,26 @@ def ring(c,t,t0,t1,cx,cy,rx,ry):                      # marker ellipse drawn by 
     for i in range(n-1):cv2.line(j,tuple(int(v*8) for v in P[i]),tuple(int(v*8) for v in P[i+1]),1,int(6+4*math.sin(i/n*math.pi)),cv2.LINE_AA,3)
     c[:]=c*(1-j[...,None])+j[...,None]*np.array(BLU[::-1],np.float32)/255
 # ---------- pictures ----------
-def room(t,z,dy=0,behind=None):
-    si=S0+int(t*FPS);z=z*(1+.014*kick(t));A,k=cam(NX[si],NY[si]+dy,z);g,m=plate(si,A,k);m3=m[...,None]
-    X=(xx-A[0,2])/k;Y=(yy-A[1,2])/k;v=np.clip(1.14-.6*(((X-665)/820)**2+((Y-480)/720)**2),.45,1.06)[...,None]
-    bg=g*.86*v
-    if behind:behind(bg)
-    return bg*(1-m3)+g*1.05*m3
-def eyes(t,t0,i,col):                                 # one short hit: the stare punches in on every beat
+def fbox(si,A,clip=(0,0,W,H)):
+    p=face[si]@A[:,:2].T+A[:,2];a,b=p.min(0),p.max(0);return (max(a[0],clip[0]),max(a[1],clip[1]),min(b[0],clip[2]),min(b[1],clip[3]))
+def room(t,z,dy=0):
+    si=S0+int(t*FPS);z=z*(1+.014*kick(t));A,k=cam(NX[si],NY[si]+dy,z);g,_=plate(si,A,k)
+    FB.append(fbox(si,A));return g
+def eyes(t,t0,i):                                 # one short hit: the stare punches in on every beat
     si=S0+int(t*FPS);f=cv2.rotate(EYE.get(int((i*1.45+(t-t0)*.6)*30)),cv2.ROTATE_90_COUNTERCLOCKWISE)
     n=beat(t)[0]-beat(t0)[0];k=(1.34,1.52,1.72,1.5)[n%4]*(1+.05*kick(t));e=ease((t-t0)/.10)
     M=np.float32([[k,0,W/2-(640+(0,0,-16,0)[n%4])*k],[0,k,400-345*k]])
-    b=warp(f,M,border=cv2.BORDER_REFLECT_101).astype(np.float32)/255;y=b@np.array([.2,.5,.3],np.float32)
-    Y1=int(min(H-60,720*k+400-345*k-25));lo=np.clip((yy-(Y1-100))/90,0,1);y[Y1:]=y[Y1-60:Y1].mean(0);y=y*(1-lo)+cv2.GaussianBlur(y,(0,0),45)*lo
-    y=np.clip((cv2.GaussianBlur(y,(0,0),1.1)-.13)/.55,0,1)
+    b=warp(f,M,border=cv2.BORDER_REFLECT_101).astype(np.float32)/255
+    Y1=int(min(H-60,720*k+400-345*k-25));lo=np.clip((yy-(Y1-100))/90,0,1)[...,None];b[Y1:]=b[Y1-60:Y1].mean(0);b=b*(1-lo)+cv2.GaussianBlur(b,(0,0),45)*lo
     A,kk=cam(665,480,1.);g,m=plate(si,A,kk);z=.94*(1+.02*kick(t));P=np.float32([[z,0,(1-z)*W/2],[0,z,(1-z)*H]])
     g=warp(g,P);m=warp(m,P,border=cv2.BORDER_CONSTANT);sm=cv2.GaussianBlur(warp(m,np.float32([[1.03,0,-62],[0,1.03,-8]]),border=cv2.BORDER_CONSTANT),(0,0),11)
-    vg=np.clip(1.15-.75*(((xx-720)/1010)**2+((yy-490)/800)**2),.3,1)
-    L=((y*.92+.05)*vg*(1-.72*sm)*e);q=(np.clip(L,0,1)**.92)[...,None]
-    duo=lambda q:np.array([.035,.05,.075],np.float32)*(1-q)+np.array([.66,.87,.99],np.float32)*q
-    o=duo(q);m=m[...,None]
-    me=g*1.06 if col else duo(np.clip((g@np.array([.1,.55,.35],np.float32)-.05)*1.28,0,1)[...,None])
-    o=o*(1-m)+me*m;r=np.random.default_rng(int(t*12))
-    for _ in range(4):cv2.circle(o,(int(r.uniform(0,W)),int(r.uniform(0,H))),int(r.uniform(1,4)),(.06,.07,.09),-1,cv2.LINE_AA)
-    return o.astype(np.float32)
+    FB.append(fbox(si,P[:,:2]@A+np.float32([[0,0,P[0,2]],[0,0,P[1,2]]])));m=m[...,None]
+    return (b*(1-.55*sm)[...,None]*(.35+.65*e)*(1-m)+g*m).astype(np.float32)
 def grid(t,P):
     si=S0+int(t*FPS);o=np.zeros((H,W,3),np.float32);u=beat(t)[1];q=1+.05*out3(u/.45)
-    for x,y,w,h,c,z,d in P:o[y:y+h,x:x+w]=crop(si,c[0],c[1],z*q,w,h,d)
+    for x,y,w,h,c,z,d in P:
+        o[y:y+h,x:x+w]=np.clip(crop(si,c[0],c[1],z*q,w,h,d)/1.02,0,1);kk=max(w/1280*z*q,h/960,w/1280)
+        cx=min(max(c[0],w/2/kk),1280-w/2/kk);cy=min(max(c[1],h/2/kk),960-h/2/kk);FB.append(fbox(max(si+d,0),np.float32([[kk,0,x+w/2-cx*kk],[0,kk,y+h/2-cy*kk]]),(x,y,x+w,y+h)))
     return o
 G=6;h3=(H-2*G)//3;w2=(W-G)//2;w3=(W-2*G)//3
 def cuts(t):                                          # instrumental gap: one layout per beat
@@ -98,46 +94,54 @@ def cuts(t):                                          # instrumental gap: one la
     return grid(t,P)
 def shot(t):
     if t<5.67:
-        def band(bg):
-            for i in range(-5,6):                     # the held "a" spreads out behind him
-                if i==0:continue
-                word(bg,t,1.18+.06*abs(i),3.3,"а","comic",330,YEL,720+i*205,150+14*math.sin(t*5+i),"c",mode="pop",sh=.25)
-        return room(t,2.05-.75*ease(t/5.67),20,band)
-    if t<7.01:return eyes(t,5.67,0,False)
+        return room(t,2.05-.75*ease(t/5.67),20)
+    if t<7.01:return eyes(t,5.67,0)
     if t<9.29:return room(t,1.75-.15*(t-7.01)/2.28,45)
     if t<11.05:return cuts(t)
     if t<12.98:return room(t,1.38+.08*(t-11.05),60)
-    if t<14.74:return eyes(t,12.98,1,True)
+    if t<14.74:return eyes(t,12.98,1)
     if t<16.42:
         si=S0+int(t*FPS);o=grid(t,[(i*(w3+G),0,w3,H,(NX[si],NY[si]+25),6.3,-6*(2-i)) for i in range(3)])
         for i,b in enumerate((14.75,15.26,15.74)):o[:,i*(w3+G):i*(w3+G)+w3]*=.22+.78*ease((t-b)/.10)
         return o
     if t<20.22:return room(t,1.06+.20*ease((t-16.42)/3.8),40)
-    if t<21.59:return eyes(t,20.22,2,True)
+    if t<21.59:return eyes(t,20.22,2)
     if t<23.85:return room(t,1.8-.18*(t-21.59)/2.26,45)
     if t<25.7:
-        si=S0+int(t*FPS);e=face[si,[33,263]].mean(0);o=grid(t,[(0,0,w2,H,(e[0]-5,e[1]+40),7,0),(w2+G,0,w2,H,(NX[si],NY[si]+40),3,0)]);o[:,w2:]*=.3+.7*ease((t-24.33)/.1);return o
+        si=S0+int(t*FPS);e=face[si,[33,263]].mean(0);o=grid(t,[(0,0,w2,H,(e[0]-5,e[1]+62),4.7,0),(w2+G,0,w2,H,(NX[si],NY[si]+40),3,0)]);o[:,w2:]*=.3+.7*ease((t-24.33)/.1);return o
     return room(t,1.95-.95*ease((t-25.7)/5.3),50*(1-ease((t-25.7)/5.3)))
+BASE=984
+@lru_cache(128)
+def drop(txt,n,s):                                    # ink top relative to the baseline
+    f=font(n,s);return f.getbbox(txt)[1]-f.getmetrics()[0]
+def row(c,t,t1,it,cx=W/2,gap=24):
+    ws=[spr(x[1],x[2],x[3]).shape[1]-40 for x in it];x0=cx-(sum(ws)+gap*(len(it)-1))/2
+    for (b,tx,n,s,col,mode),w in zip(it,ws):
+        y=BASE+drop(tx,n,s)
+        if mode=="ring":ring(c,t,b+.06,t1,x0+w/2,BASE-38,w/2+52,74)
+        if mode=="box":box(c,t,b-.04,t1+.02,int(x0-22),BASE-84,int(w+44),118)
+        if b<=t<t1:
+            TB.append((x0,y,x0+w,y+spr(tx,n,s).shape[0]-40))
+            if mode=="ring":TB.append((x0-70,BASE-118,x0+w+70,BASE+42))
+        word(c,t,b,t1,tx,n,s,col,x0,y,mode={"ring":"pop","box":"wipe"}.get(mode,mode),din=.45 if n=="vibes" else .32,sh=0 if mode=="box" else .5)
+        x0+=w+gap
 def lyrics(c,t):
-    w=lambda *a,**k:word(c,t,*a,**k)
-    w(.19,2.95,"ай-","light",130,WHT,400,712);w(.67,2.95,"ай-","bold",190,YEL,585,675);w(1.17,2.95,"а","vibes",330,PINK,830,720,din=.5)
-    w(3.76,5.6,"маған","light",112,WHT,392,655);w(4.32,5.6,"жымия","vibes",270,PINK,440,752,din=.6)
-    w(7.42,9.24,"өкпелейсің","cond",215,YEL,720,690,"c",sx=.92,din=.55);w(8.40,9.24,"сен","vibes",230,WHT,985,888,din=.3)
-    w(11.05,12.93,"ҚАБАҚ","comic",170,WHT,720,735,"c",mode="pop",din=.25);ring(c,t,11.12,12.93,720,805,395,120);w(11.60,12.93,"бұртия","ital",92,WHT,720,925,"c",arc=34,din=.5)
-    for i,(b,s,f,z,k,y) in enumerate([(14.75,"ай","light",200,WHT,790),(15.26,"ай","bold",230,YEL,770),(15.74,"а","vibes",400,PINK,745)]):w(b,16.42,s,f,z,k,i*(w3+G)+w3/2,y,"c",din=.18)
-    w(16.58,18.15,"(ай-ай-а)","med",185,GRN,720,770,"c",mode="up",din=.35)
-    w(18.26,20.17,"сені","vibes",290,PINK,395,660,din=.35);bw=spr("қызғана","bold",128).shape;box(c,t,18.78,20.19,640,838,bw[1]-40+56,bw[0]-40+50);w(18.82,20.17,"қызғана","bold",128,WHT,668,863,din=.45,sh=0)
-    w(20.24,21.55,"(сені","med",92,WHT,690,860,"r");w(20.52,21.55,"қызғана)","med",92,YEL,716,860)
-    w(21.95,23.8,"өзгеге","cond",250,YEL,395,660,sx=.95,din=.45);w(22.70,23.8,"қалай","mono",210,WHT,705,800,din=.5)
-    w(24.10,25.66,"(өзгеге","med",140,GRN,w2/2,835,"c",mode="up",sh=.75);w(24.52,25.66,"қалай)","med",140,GRN,w2+G+w2/2,835,"c",mode="up",sh=.75)
-    w(25.93,28.6,"аламын","vibes",270,PINK,330,650,din=.45);w(26.34,28.6,"қия?","comic",250,YEL,735,775,mode="pop",din=.28)
+    row(c,t,2.95,[(.19,"ай-","light",92,WHT,"wipe"),(.67,"ай-","bold",112,YEL,"wipe"),(1.17,"а","vibes",190,PINK,"wipe")],gap=8)
+    row(c,t,5.6,[(3.76,"маған","light",88,WHT,"wipe"),(4.32,"жымия","vibes",165,PINK,"wipe")])
+    row(c,t,9.24,[(7.42,"өкпелейсің","cond",118,YEL,"wipe"),(8.40,"сен","vibes",165,WHT,"wipe")])
+    row(c,t,12.93,[(11.05,"ҚАБАҚ","comic",92,WHT,"ring"),(11.60,"бұртия","ital",84,WHT,"wipe")],gap=84)
+    for i,a in enumerate([(14.75,"ай","light",110,WHT,"wipe"),(15.26,"ай","bold",120,YEL,"wipe"),(15.74,"а","vibes",210,PINK,"wipe")]):row(c,t,16.42,[a],i*(w3+G)+w3/2)
+    row(c,t,18.15,[(16.58,"(ай-ай-а)","med",100,GRN,"up")])
+    row(c,t,20.17,[(18.26,"сені","vibes",170,PINK,"wipe"),(18.82,"қызғана","bold",88,WHT,"box")],gap=46)
+    row(c,t,21.55,[(20.24,"(сені","med",84,WHT,"wipe"),(20.52,"қызғана)","med",84,YEL,"wipe")])
+    row(c,t,23.8,[(21.95,"өзгеге","cond",122,YEL,"wipe"),(22.70,"қалай","mono",118,WHT,"wipe")])
+    row(c,t,25.66,[(24.10,"(өзгеге","med",92,GRN,"up")],w2/2);row(c,t,25.66,[(24.52,"қалай)","med",92,GRN,"up")],w2+G+w2/2)
+    row(c,t,28.6,[(25.93,"аламын","vibes",168,PINK,"wipe"),(26.34,"қия?","comic",118,YEL,"pop")],gap=34)
 FL=[(0,.5),(5.67,.45),(7.01,.3),(9.29,.35),(11.05,.25),(12.98,.45),(16.42,.25),(20.22,.45),(21.59,.3),(23.85,.25),(25.7,.55)]
 def frame(n):
-    t=n/FPS;o=shot(t)
-    hl=np.clip(cv2.resize(o,(360,270),interpolation=cv2.INTER_AREA)-.72,0,1);hl=cv2.resize(cv2.GaussianBlur(hl,(0,0),11),(W,H))
-    o=screen(o,hl*np.array([.25,.7,1.3],np.float32))
-    o=o+sum(a*math.exp(-(t-b)/.07) for b,a in FL if 0<=t-b<.5)*np.array([.45,.8,1.],np.float32)
-    o=np.clip(o+(GR[n%6]*.021)[...,None],0,1).astype(np.float32)
+    FB.clear();TB.clear();t=n/FPS;o=shot(t)
+    o=o+sum(a*math.exp(-(t-b)/.07) for b,a in FL if 0<=t-b<.5)*np.float32(.55)
+    o=np.clip(o+(GR[n%6]*.008)[...,None],0,1).astype(np.float32)
     lyrics(o,t)
     j=np.random.default_rng(n//2).normal(0,.7,2);o=cv2.warpAffine(o,np.float32([[1,0,j[0]],[0,1,j[1]]]),(W,H),borderMode=cv2.BORDER_REPLICATE)*RM
     o*=ease((DUR-.05-t)/1.0)
@@ -145,6 +149,17 @@ def frame(n):
 if __name__=="__main__":
     if sys.argv[1]=="--still":
         for i in sys.argv[2:]:cv2.imwrite(f"work/k_{float(i):05.2f}.jpg",cv2.resize(frame(int(float(i)*FPS)),(720,540),interpolation=cv2.INTER_AREA))
+    elif sys.argv[1]=="--check":                       # smallest gap between any text and any face, px
+        k=int(sys.argv[2]);bad=[];mn=1e9
+        for n in range(k,TOTAL,20):
+            frame(n)
+            for a in TB:
+                mn=min(mn,1080-a[3]) if a[3]>1040 else mn
+                for f in FB:
+                    if f[2]>f[0] and f[3]>f[1]:
+                        d=max(a[0]-f[2],f[0]-a[2],a[1]-f[3],f[1]-a[3]);mn=min(mn,d)
+                        if d<25:bad.append((round(n/FPS,2),round(float(d))))
+        print("min gap",round(float(mn)),"bad",bad[:12])
     elif sys.argv[1]=="--total":print(TOTAL)
     else:
         a,b=int(sys.argv[2]),int(sys.argv[3])
