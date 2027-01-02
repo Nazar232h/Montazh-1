@@ -29,7 +29,8 @@ def s1(c,t):
 def s2(c,t):
     u=t-2.0; bits(c,t,40,3,dy=900)
     c.word("ҰШУҒА",0,-290,1330,CREAM,2.0,z=80,rot=(8,0,-4),anim="up",dt=.035,d=.3,sy=1.3,style="glow")
-    c.obj("rocket",0,470-620*u-500*max(0,u-.35)**1.5,1250,style="raw",z=-20,rot=(0,0,2*math.sin(t*40)*.3))
+    c.obj("rocket",450,520-620*u-500*max(0,u-.35)**1.5,900,style="raw",z=-10,rot=(0,0,3))
+    c.man("a3",22,-60,1.05,bottom=620,t0=2.0,enter="up",d=.2)
     for (x,z,s,d) in [(-560,-150,.9,.0),(560,-260,1.,.08),(-330,120,.5,.12),(370,150,.55,.03),(640,60,.6,.2)]:
         c.spr("plane",x+180*(u-d),760-2300*(u-d),s,z=z,rot=(0,0,-52),blur=6 if z<-200 else 0)
     return NAVY
@@ -43,10 +44,8 @@ def s4(c,t):
     c.script("Кел",-470,-190,400,INK,3.08,z=10,rot=(0,10,-8),d=.25,bold=3)
     c.word("әкетіп",500,-150,330,INK,3.88,rot=(0,-16,-5),anim="right",dt=.025,**SB)
     c.script("жатыр",505,-50,380,CREAM,4.28,z=-10,rot=(0,-16,-5),style="shadow",**LO)
-    lift=back((t-3.50)/.22,2.4)*(t>3.5); away=smooth((t-3.9)/.9)
-    for x in (-470,470): c.obj("bust",x,330,470,t0=4.98,z=40,style="half")
-    c.obj("bust",0,228,356,t0=3.06,part=(.555,1),pivot=0)
-    c.obj("bust",30*away,232-75*lift-20*away+8*math.sin(t*6)*lift,444,t0=3.06,part=(0,.555),pivot=1,rot=(0,0,9*lift+7*math.sin(t*4)*lift))   # "basymen": the head takes off
+    for x in (-500,500): c.obj("bust",x,310,440,t0=4.98,z=40,style="half",flip=x>0)
+    c.man("a2",3,0,1.2,bottom=620,t0=3.06,enter="left",d=.2,fps=9)
     c.word("АҒАЙЫН",-60,290,820,CREAM,4.62,z=-30,rot=(0,0,-4),anim="left",dt=.025,style="shadow",sy=.72)
     c.script("ағайын",70,395,780,GOLD,5.0,z=-50,rot=(0,0,-6),d=.25,style="shadow",**LO)
     return YEL
@@ -65,7 +64,8 @@ def s6(c,t):
         c.word("дайын",495,-220,400,hi,7.42,z=20,rot=(0,-14,5),anim="right",dt=.02,d=.22,**IT); c.line(495,-150,390,hi,7.56,z=20,rot=(0,-14,5))
     if k==1: c.word("БОЛ",0,-375,620,fg,7.76,z=40,anim="drop",dt=.03,d=.2,sy=.85)
     if k==2: rows(c,"ДАЙЫН",fg,t,.9,style="line",v=420)
-    if k<2: c.obj("clock",[0,0][k],[20,60][k],[700,640][k],rot=(0,0,5*math.sin(t*70)*(1 if k else .5)),pulse=.05*bt(t))
+    if k==0: c.man("d1",4,0,1.12,"mono",bottom=620,t0=7.14)
+    elif k==1: c.obj("clock",0,60,640,rot=(0,0,5*math.sin(t*70)),pulse=.05*bt(t))
     else: tx=tvtex("d1",int(8+(t-8.42)*15)); c.plane(tx,(0,-40,0),(tx.shape[1]/2,tx.shape[0]/2),.88*(back((t-8.42)/.16)*.3+.7),(0,0,-2+2*math.sin(t*9)))
     if k==1: c.script("Дайын",0,385,1020,hi,7.92,z=-40,rot=(0,0,-6),d=.26,bold=5,style="shadow")
     if k==2: c.word("ДАЙЫН",0,372,1100,hi,8.42,z=-40,rot=(-5,0,4),anim="slam",dt=.015,d=.18,sy=.72,style="shadow")
@@ -84,7 +84,8 @@ def s7(c,t):
 def s8(c,t):
     c.word("мәнді",-370,-400,420,INK,10.16,z=20,rot=(0,8,-4),anim="left",dt=.04,**SM)
     c.word("мәтінім",0,-235,1290,RED,10.72,z=110,rot=(0,0,-4),anim="rise",dt=.03,**PL)
-    c.obj("books",0,250,530,t0=10.0,rot=(0,0,2*math.sin(t*3)),pulse=.03*bt(t))
+    c.obj("books",-440,330,330,t0=10.35,z=20,rot=(0,0,-5+2*math.sin(t*3)),pulse=.03*bt(t))
+    c.man("b1",15,90,.92,bottom=600,t0=9.98,enter="up",d=.2)
     c.spr("plane",900-(t-10)*420,380-(t-10)*60,1.,z=-380,rot=(0,0,12),blur=9)
     return CREAM
 def s8b(c,t):
@@ -101,7 +102,7 @@ def s9(c,t):
     if t>13.27:
         u=t-13.27
         for k in range(7): c.spr("streak",-1100+3000*((u*1.3+k*.17)%1),-330+k*62,(1.3,1),z=100,al=.6*(1-fire*.6))
-    if t<13.84: k=math.exp(-max(0,t-13.27)*9)*(t>13.27); c.obj("dart",16*k*math.sin(t*90),110,660,t0=12.5,rot=(0,10*math.sin(t*2),-8*k),pulse=.10*k)
+    if t<13.84: k=math.exp(-max(0,t-13.27)*9)*(t>13.27); c.obj("dart",505+16*k*math.sin(t*90),60,380,t0=12.62,z=20,rot=(0,0,6*math.sin(t*3)-8*k),pulse=.12*k); c.man("c2",4,0,1.04,"dark",bottom=590,t0=12.5)
     elif t<14.26:
         c.obj("lighter",-60,190,600,t0=13.82,rot=(0,0,-3)); f=1+.12*math.sin(t*37); c.spr("flame",128,-172,(.6,.78*f),rot=(0,0,5*math.sin(t*23)),z=-5)
     else: c.man("c2",18,0,1.04,"dark",bottom=590,t0=14.26)
@@ -125,7 +126,8 @@ def s10(c,t):
     return YEL
 def s11(c,t):
     u=expo((t-16.6)/.25); c.spr("sun",0,-110,(1.6*u+.01,1.6*u+.01),z=260,rot=(0,0,t*14))
-    c.obj("horse",-20,95,760,t0=16.52,rot=(0,0,2*math.sin(t*6)),pulse=.05*bt(t)); c.obj("eagle",500,-10,380,t0=16.66,rot=(0,0,4))
+    c.obj("horse",490,40,430,t0=16.62,z=20,rot=(0,0,3*math.sin(t*6)),flip=False,pulse=.05*bt(t)); c.obj("eagle",-500,70,380,t0=16.68,z=20,rot=(0,0,-4),flip=True)
+    c.man("a3",10,0,1.25,"color",bottom=640,t0=16.5,enter="up",d=.18)
     c.script("Мен",-445,-295,440,CREAM,16.58,rot=(0,10,-7),d=.16,bold=4,style="shadow")
     c.word("ҚАЗАҚПЫН",0,355,1190,GOLD,16.66,z=-40,rot=(-6,0,-3),anim="front",dt=.014,d=.18,sy=.95,style="shadow")
     return SKY
