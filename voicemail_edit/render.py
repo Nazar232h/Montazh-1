@@ -1,10 +1,10 @@
 import sys,cv2,numpy as np,subprocess,random
 from shots import *; from grade import *; import text,chat
 cv2.setNumThreads(1)
-OW,OH=1080,1920; T=text.build()
+OW,OH=1080,1920; CT,CB=90,1530; T=text.build()
 #      zoom0 zoom1 cx cy
 Z={0:(1,1.22,.53,.47),1:(1,1.06,.38,.38),2:(1.04,1,.45,.35),3:(1.1,1.15,.36,.45),4:(1,1.05,.4,.3),5:(1.0,1.08,.36,.45),6:(1.06,1.1,.42,.35),7:(1,1.07,.45,.35),8:(1.08,1.16,.36,.45),9:(1,1.07,.55,.55),10:(1,1.06,.4,.3),11:(1,1.07,.45,.4),12:(1,1.03,.5,.5)}
-vx,vy=np.meshgrid(np.linspace(-1,1,OW),np.linspace(-1,1,OH)); VG=(1-.42*np.clip((vx**2*.55+vy**2*.75),0,1.3)**1.3).astype('f')[...,None]
+vx,vy=np.meshgrid(np.linspace(-1,1,OW),(np.arange(OH)-810)/720.); VG=(1-.42*np.clip((vx**2*.55+vy**2*.75),0,1.3)**1.3).astype('f')[...,None]
 rs=np.random.RandomState(1); GR=[cv2.GaussianBlur(rs.randn(OH+64,OW+64).astype('f'),(0,0),.9)*.030 for _ in range(4)]
 def layer(img,t,which,z):
     for w in T:
@@ -22,7 +22,7 @@ def layer(img,t,which,z):
         r*=1-(sh[sl]*a*.6)[...,None]; mm=(m[sl]*a)[...,None]; r*=1-mm; r+=mm*w['c']
 def run(i,only=None):
     fa,fb,c,t0=rng(i); A=np.load(f'matte/{i}.npy',mmap_mode='r'); cap=cv2.VideoCapture(f'src/{c}.mp4'); cap.set(1,t0); g=None
-    if only is None: p=subprocess.Popen(f'ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s {OW}x{OH} -r 30000/1001 -i - -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v libx264 -threads 1 -preset veryfast -crf 12 -colorspace bt709 -color_primaries bt709 -color_trc bt709 out/{i:02d}.mp4'.split(),stdin=subprocess.PIPE)
+    if only is None: p=subprocess.Popen(f'ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s {OW}x{CB-CT} -r 30000/1001 -i - -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v libx264 -threads 1 -preset veryfast -crf 12 -colorspace bt709 -color_primaries bt709 -color_trc bt709 out/{i:02d}.mp4'.split(),stdin=subprocess.PIPE)
     n=fb-fa
     for k in range(n):
         ok,f=cap.read(); assert ok
@@ -44,9 +44,9 @@ def run(i,only=None):
         rr=random.Random(fa+k); ox,oy=rr.randrange(64),rr.randrange(64)
         im+=GR[(fa+k)%4][oy:oy+OH,ox:ox+OW,None]*(.35+.65*np.clip(im.mean(2,keepdims=True)*2.5,0,1))
         im*=min(1,t/.6)*min(1,max(0,(56.5-t)/1.3))
-        o=(np.clip(im,0,1)*255+.5).astype('u1')
+        o=(np.clip(im[CT:CB],0,1)*255+.5).astype('u1')
         if only is None: p.stdin.write(o.tobytes())
-        else: cv2.imwrite(f'still/{i:02d}_{k:03d}.jpg',cv2.resize(o,(540,960),interpolation=3))
+        else: cv2.imwrite(f'still/{i:02d}_{k:03d}.jpg',cv2.resize(o,(540,720),interpolation=3))
     if only is None: p.stdin.close(); p.wait(); print('done',i,flush=True)
 if __name__=='__main__':
     for a in sys.argv[1:]:
