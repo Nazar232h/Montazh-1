@@ -1,5 +1,5 @@
 import sys,cv2,numpy as np,subprocess,random
-from shots import *; from grade import *; import text
+from shots import *; from grade import *; import text,chat
 cv2.setNumThreads(1)
 OW,OH=1080,1920; T=text.build()
 #      zoom0 zoom1 cx cy
@@ -33,11 +33,12 @@ def run(i,only=None):
         M=np.float32([[s,0,cx*OW-cx*720*s],[0,s,cy*OH-cy*1280*s]])
         im=cv2.warpAffine(im,M,(OW,OH),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE); im=np.clip(im,0,1)
         bl=cv2.GaussianBlur(im,(0,0),1.6); im=np.clip(im+(im-bl)*.5,0,1)*VG
-        tz=1+.025*u
-        if any(w['layer']=='b' and w['t']<=t<w['end'] for w in T):
+        tz=1+.025*u; cs=chat.active(t)
+        if cs is None and any(w['layer']=='b' and w['t']<=t<w['end'] for w in T):
             al=np.clip(cv2.warpAffine(A[k],M,(OW,OH),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE).astype('f')/255,0,1)[...,None]
             tx=im.copy(); layer(tx,t,'b',tz); im=tx*(1-al)+im*al
-        layer(im,t,'f',tz)
+        if cs is None: layer(im,t,'f',tz)
+        else: im=chat.draw(im,t,cs).astype('f')
         sm_=cv2.resize(im,(270,480),interpolation=cv2.INTER_AREA); hl=cv2.GaussianBlur(np.clip(sm_-.55,0,1),(0,0),9)*np.array([.25,.35,.6],'f')
         im+=cv2.resize(hl,(OW,OH))
         rr=random.Random(fa+k); ox,oy=rr.randrange(64),rr.randrange(64)
