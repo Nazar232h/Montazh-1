@@ -37,13 +37,14 @@ def fans(u, t): return None, False
 
 SHOTS = [
  (0.00, 1.77, iris),
- (1.77, 2.10, still('n_selfie.jpg', (.50, .74, .44))),                         # headphones
- (2.10, 2.70, still('n_studio.jpg', (.52, .46, .52), (.53, .47, .60))),
- (2.70, 3.00, still('n_selfie.jpg', (.50, .50, 1), (.50, .50, .97))),
- (3.00, 3.30, still('n_tea.jpg', (.55, .42, .74))),
+ (1.77, 2.05, still('n_selfie.jpg', (.50, .74, .44))),                         # headphones
+ (2.05, 2.36, still('n_studio.jpg', (.52, .46, .52), (.53, .47, .57))),
+ (2.36, 2.74, still('n_duo.jpg', (.50, .555, 1), (.50, .555, .96))),
+ (2.74, 3.02, still('n_selfie.jpg', (.50, .50, 1), (.50, .50, .97))),
+ (3.02, 3.30, still('n_tea.jpg', (.55, .42, .74))),
  (3.30, 3.73, still('n_hug.jpg', (.54, .50, .86))),
  (3.73, 4.15, still('n_back.jpg', (.50, .47, .92))),
- (4.15, 4.57, still('n_tree.jpg', (.48, .55, .88))),
+ (4.15, 4.57, still('n_winter.jpg', (.53, .42, .92))),
  (4.57, 5.40, still('n_suits.jpg', (.31, .48, .60), (.69, .48, .60), True)),   # pan along the group
  (5.40, 5.70, still('n_five.jpg', (.49, .50, .52))),
  (5.70, 6.12, still('n_five.jpg', (.50, .50, 1), (.50, .51, .96))),
@@ -134,7 +135,8 @@ if __name__ == '__main__':
             fr = [cv2.resize(f, (480, 360), interpolation=cv2.INTER_AREA) for f in ex.map(render, [round(x*FPS) for x in ts])]
             while len(fr) % 5: fr.append(fr[0]*0)
             cv2.imwrite(f'{WORK}/stills_iris.jpg', np.vstack([np.hstack(fr[j:j+5]) for j in range(0, len(fr), 5)])); sys.exit()
-        n = int(DUR*FPS); q = 16; cuts = [n*k//q for k in range(q+1)]; list(ex.map(chunk, [(k, cuts[k], cuts[k+1]) for k in range(q)]))
+        n = int(DUR*FPS); q = 16; cuts = [n*k//q for k in range(q+1)]; only = [int(v) for v in sys.argv[sys.argv.index('--parts')+1].split(',')] if '--parts' in sys.argv else range(q)
+        list(ex.map(chunk, [(k, cuts[k], cuts[k+1]) for k in only]))       # --parts 1,2,3 re-renders just those
     open(f'{WORK}/li.txt', 'w').write(''.join(f"file '{os.path.abspath(f'{WORK}/pi_{k}.mp4')}'\n" for k in range(q)))
     subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', f'{WORK}/li.txt', '-i', f'{WORK}/audio.wav', '-map', '0:v', '-map', '1:a',
         '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', str(DUR), '-movflags', '+faststart', OUT])
