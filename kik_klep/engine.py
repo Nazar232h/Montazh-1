@@ -123,6 +123,31 @@ def sprite(kind,blur=0):
     t=cv2.copyMakeBorder(premul(im),40,40,40,40,0)
     return cv2.GaussianBlur(t,(0,0),blur) if blur else t
 
+AS=os.path.join(os.path.dirname(os.path.abspath(__file__)),"assets")
+@lru_cache(None)
+def cut(name,style="color",part=None):                   # collage object: graded photo + paper edge + shadow
+    im=np.asarray(Image.open(f"{AS}/obj/{name}.png").convert("RGBA")).astype(np.float32); H0=im.shape[0]
+    if part: im=im[int(part[0]*H0):int(part[1]*H0)]
+    a=im[...,3]/255; c=im[...,2::-1]/255; g=(c@np.array([.114,.587,.299],np.float32))[...,None]
+    if style=="raw": return np.dstack([c*a[...,None]*255,a*255]).clip(0,255).astype(np.uint8),0
+    c=np.clip((g*.3+c*.7)*1.18-.015,0,1); c=c*c*(3-2*c)*.45+c*.55
+    if style=="half":
+        yy,xx=np.mgrid[:im.shape[0],:im.shape[1]]; u,v=(xx+yy)/10,(xx-yy)/10; d=(np.sin(u*np.pi/1.4)*np.sin(v*np.pi/1.4)+1)/2
+        m=cv2.GaussianBlur((g[...,0]>d*.85+.1).astype(np.float32),(0,0),.8)[...,None]; c=m*np.array([.86,.94,.97],np.float32)+(1-m)*.07
+    P=36; B=cv2.BORDER_CONSTANT; a=cv2.copyMakeBorder(a,P,P,P,P,B); c=cv2.copyMakeBorder(c,P,P,P,P,B); o=c*a[...,None]
+    e=cv2.GaussianBlur(cv2.dilate((a>.35).astype(np.float32),cv2.getStructuringElement(2,(15,15))),(0,0),1.1)
+    o=o+(e*(1-a))[...,None]*np.array([.88,.94,.96],np.float32); oa=a+e*(1-a)
+    sh=cv2.GaussianBlur(np.roll(oa,(14,14),(0,1)),(0,0),11)*.5
+    return np.dstack([o*255,(oa+sh*(1-oa))*255]).clip(0,255).astype(np.uint8),P
+@lru_cache(40)
+def tvtex(clip,i):                                       # the performer inside an old TV screen
+    t,P=cut("tv"); t=t.astype(np.float32); h,w=t.shape[:2]; m=man(clip,i,"dark").astype(np.float32); x=int(heads(clip)[i]*1440)+40
+    bg=np.zeros((720,960,3),np.float32); bg[:]=rgb(RED)[::-1]; src=cv2.copyMakeBorder(m[40:760],0,0,500,500,cv2.BORDER_CONSTANT)[:, x+20:x+980]
+    bg=bg*(1-src[...,3:]/255)+src[...,:3]; bg*=(.86+.14*np.sin(np.arange(720)*1.3))[:,None,None]; bg+=10
+    q=np.float32([[172,200],[838,152],[832,630],[180,700]])+P; M=cv2.getPerspectiveTransform(np.float32([[0,0],[960,0],[960,720],[0,720]]),q)
+    k=np.zeros((720,960),np.float32); cv2.rectangle(k,(60,60),(900,660),1,-1); k=(cv2.GaussianBlur(k,(0,0),38)>.16).astype(np.float32); k=cv2.warpPerspective(cv2.GaussianBlur(k,(0,0),2),M,(w,h))[...,None]
+    t[...,:3]=t[...,:3]*(1-k)+(cv2.warpPerspective(bg,M,(w,h))*.92+t[...,:3]*.35)*k
+    return t.clip(0,255).astype(np.uint8)
 # ---------- renderer ----------
 def R(rx,ry,rz):
     a,b,c=[math.radians(v) for v in (rx,ry,rz)]; ca,sa,cb,sb,cc,sc=math.cos(a),math.sin(a),math.cos(b),math.sin(b),math.cos(c),math.sin(c)
@@ -179,6 +204,11 @@ class Ctx:
         if s.t<t0: return
         dx={"left":-1200,"right":1200}.get(enter,0)*r; dy=900*r if enter=="up" else 0
         s.plane(tex,(x+dx,bottom+dy,z),(40+(1-ax if flip else ax)*1440,tex.shape[0]),sc,rot,al)
+    def obj(s,name,x,y,h,t0=-9,z=0,rot=(0,0,0),style="color",flip=False,pulse=0,part=None,al=1,pivot=.5):
+        """object h px tall centred on (x,y); pops in on t0"""
+        if s.t<t0: return
+        t,P=cut(name,style,part); k=h/(t.shape[0]-2*P)*(back((s.t-t0)/.16,1.6)*.4+.6)*(1+pulse)
+        s.plane(t,(x,y,z),(t.shape[1]/2,P+(t.shape[0]-2*P)*pivot),(-k if flip else k,k),rot,al)
     def spr(s,kind,x,y,sc=1,z=0,rot=(0,0,0),al=1,blur=0):
         t=sprite(kind,blur); s.plane(t,(x,y,z),(t.shape[1]/2,t.shape[0]/2),sc,rot,al)
 _y,_x=np.mgrid[:H,:W].astype(np.float32); _r=np.hypot((_x-W/2)/(W/2),(_y-H/2)/(H/2))
