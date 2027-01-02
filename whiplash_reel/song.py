@@ -73,16 +73,36 @@ def fbox(si,A,clip=(0,0,W,H)):
 def room(t):
     si=S0+int(t*FPS+.5);A,k=cam(NX[si],NY[si]+35,Z(t));g,_=plate(si,A,k)
     FB.append(fbox(si,A));return g
-def eyes(t,t0,i):                                 # one short hit: the stare punches in on every beat
-    si=S0+int(t*FPS+.5);f=cv2.rotate(EYE.get(int((i*1.45+(t-t0)*.6)*30)),cv2.ROTATE_90_COUNTERCLOCKWISE)
-    k=1.34*1.13**(t-t0);e=ease((t-t0)/.10)
-    M=np.float32([[k,0,W/2-640*k],[0,k,400-345*k]])
+SEG=[(5.67,7.01,7.45),(12.98,14.74,14.74),(20.22,21.59,22.03)]       # stare: on beat, off beat, last frame of the way back
+def smooth5(x):x=min(max(x,0),1);return x*x*x*(x*(6*x-15)+10)
+def stare(t,i):
+    """He never cuts: the room behind him opens like eyelids onto the girl's eyes, then the lids close back into the room."""
+    t0,t1,t2=SEG[i];si=S0+int(t*FPS+.5)
+    hard=t2==t1;e0,e1=(t1-.44,t1-.02) if hard else (t1-.20,t1+.30)                # closing window (ends on the cut when a cut follows)
+    go=smooth5((t-t0+.42)/.78)*(1 if hard else 1-smooth5((t-t1+.34)/.78))           # where he is: 0 room framing, 1 stare framing
+    op=smooth5((t-t0+.32)/.50)*(1-smooth5((t-e0)/(e1-e0)))                          # how far the lids are open
+    Ar,kr=cam(NX[si],NY[si]+35,Z(t));Ae,ke=cam(665,480,1.);z=.94*1.035**(t-t0);ke*=z
+    Ae=np.float32([[ke,0,Ae[0,2]*z+(1-z)*W/2],[0,ke,Ae[1,2]*z+(1-z)*H]])
+    n=np.array([NX[si],NY[si]]);pr=Ar[:,:2]@n+Ar[:,2];pe=Ae[:,:2]@n+Ae[:,2];k=math.exp(math.log(kr)*(1-go)+math.log(ke)*go);p=pr*(1-go)+pe*go
+    A=np.float32([[k,0,p[0]-k*n[0]],[0,k,p[1]-k*n[1]]]);FB.append(fbox(si,A))
+    g,m=plate(si,A,k)
+    if op<=.001:return g
+    m=warp(R.M.get(si) if R.M.get(si).ndim==2 else R.M.get(si)[...,0],A,cv2.INTER_LINEAR,cv2.BORDER_CONSTANT).astype(np.float32)/255;m=np.clip((m-.06)/.88,0,1)
+    f=cv2.rotate(EYE.get(int((i*1.45+max(t-t0+.4,0)*.6)*30)),cv2.ROTATE_90_COUNTERCLOCKWISE)
+    q=1.34*1.13**(t-t0)*(1+.30*(1-op));cy=400;M=np.float32([[q,0,W/2-640*q],[0,q,cy-345*q]])
     b=warp(f,M,border=cv2.BORDER_REFLECT_101).astype(np.float32)/255
-    Y1=int(min(H-60,720*k+400-345*k-25));lo=np.clip((yy-(Y1-100))/90,0,1)[...,None];b[Y1:]=b[Y1-60:Y1].mean(0);b=b*(1-lo)+cv2.GaussianBlur(b,(0,0),45)*lo
-    A,kk=cam(665,480,1.);g,m=plate(si,A,kk);z=.94*1.035**(t-t0);P=np.float32([[z,0,(1-z)*W/2],[0,z,(1-z)*H]])
-    g=warp(g,P);m=warp(m,P,border=cv2.BORDER_CONSTANT);sm=cv2.GaussianBlur(warp(m,np.float32([[1.03,0,-62],[0,1.03,-8]]),border=cv2.BORDER_CONSTANT),(0,0),11)
-    FB.append(fbox(si,P[:,:2]@A+np.float32([[0,0,P[0,2]],[0,0,P[1,2]]])));m=m[...,None]
-    return (b*(1-.55*sm)[...,None]*(.35+.65*e)*(1-m)+g*m).astype(np.float32)
+    Y1=int(min(H-60,720*q+cy-345*q-25));lo=np.clip((yy-(Y1-100))/90,0,1)[...,None];b[Y1:]=b[Y1-60:Y1].mean(0);b=b*(1-lo)+cv2.GaussianBlur(b,(0,0),45)*lo
+    sm=cv2.GaussianBlur(warp(m,np.float32([[1.03,0,-62],[0,1.03,-8]]),border=cv2.BORDER_CONSTANT),(0,0),11);b=b*(1-.55*sm)[...,None]
+    # lids: almond opening, both corners run out of the frame as it widens
+    hw=W*(.42+.95*op);u=np.clip(np.abs(xx-W/2)/hw,0,1);arc=(1-u*u)**1.15
+    up=cy+14*(1-op)-arc*(1150*op**1.55);dn=cy+14*(1-op)+arc*(1500*op**1.7)
+    d=np.minimum(yy-up,dn-yy);sl=min(op/.05,1);ap=np.clip(d/7+.5-(1-sl)*.5,0,1)*np.clip((1-u)*9,0,1)                         # soft lid edge
+    if op<.999:
+        rim=np.exp(-np.clip(-d,0,None)/(16+40*op))*(1-ap)*np.clip((1-u)*3,0,1)*sl                    # shadow the lids throw on the room
+        inner=np.exp(-np.clip(d,0,None)/34)*ap                                      # and on the eyes
+        g=g*(1-.55*(rim*(1-m))[...,None]);b=b*(1-.6*inner[...,None])
+    a=(ap*(1-m))[...,None]
+    return (g*(1-a)+b*a).astype(np.float32)
 def grid(t,P,t0):
     si=S0+int(t*FPS+.5);o=np.zeros((H,W,3),np.float32);q=1.045**(t-t0)
     for x,y,w,h,c,z,d in P:
@@ -98,19 +118,18 @@ def cuts(t):                                          # instrumental gap: one la
     else:P=[(0,0,w2,H,(N[0],N[1]+40),3,0),(w2+G,0,w2,H,(e[0]+5,e[1]+40),8,0)]
     return grid(t,P,9.29)
 def shot(t):
+    for i,(a,b,c) in enumerate(SEG):
+        if a-.42<=t<c:return stare(t,i)
     if t<5.67:
         return room(t)
-    if t<7.01:return eyes(t,5.67,0)
     if t<9.29:return room(t)
     if t<11.05:return cuts(t)
     if t<12.98:return room(t)
-    if t<14.74:return eyes(t,12.98,1)
     if t<16.42:
         si=S0+int(t*FPS+.5);o=grid(t,[(i*(w3+G),0,w3,H,(NX[si],NY[si]+25),6.3,-6*(2-i)) for i in range(3)],14.74)
         for i,b in enumerate((14.75,15.26,15.74)):o[:,i*(w3+G):i*(w3+G)+w3]*=.22+.78*ease((t-b)/.10)
         return o
     if t<20.22:return room(t)
-    if t<21.59:return eyes(t,20.22,2)
     if t<23.85:return room(t)
     if t<25.7:
         si=S0+int(t*FPS+.5);e=face[si,[33,263]].mean(0);o=grid(t,[(0,0,w2,H,(e[0]-5,e[1]+62),4.7,0),(w2+G,0,w2,H,(NX[si],NY[si]+40),3,0)],23.85);o[:,w2:]*=.3+.7*ease((t-24.33)/.1);return o
@@ -142,7 +161,7 @@ def lyrics(c,t):
     row(c,t,23.8,[(21.95,"өзгеге","cond",122,YEL,"wipe"),(22.70,"қалай","mono",118,WHT,"wipe")])
     row(c,t,25.66,[(24.10,"(өзгеге","med",92,GRN,"up")],w2/2);row(c,t,25.66,[(24.52,"қалай)","med",92,GRN,"up")],w2+G+w2/2)
     row(c,t,28.6,[(25.93,"аламын","vibes",168,PINK,"wipe"),(26.34,"қия?","comic",118,YEL,"pop")],gap=34)
-FL=[(0,.5),(5.67,.45),(7.01,.3),(9.29,.35),(11.05,.25),(12.98,.45),(16.42,.25),(20.22,.45),(21.59,.3),(23.85,.25),(25.7,.55)]
+FL=[(0,.5),(9.29,.35),(11.05,.25),(16.42,.25),(23.85,.25),(25.7,.55)]
 def frame(n):
     FB.clear();TB.clear();t=n/FPS;o=shot(t)
     o=o+sum(a*math.exp(-(t-b)/.07) for b,a in FL if 0<=t-b<.5)*np.float32(.55)
