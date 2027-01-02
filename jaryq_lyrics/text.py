@@ -1,6 +1,6 @@
-"""Render one transparent 1440x1080 PNG per lyric line plus the overlay filter: text.py outdir"""
+"""Render one transparent 1440x1080 PNG per lyric line plus the overlay filter: text.py outdir [shadow]"""
 import sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 out = sys.argv[1]
 W,H = 1440,1080
 S = 4                         # supersampling
@@ -23,6 +23,10 @@ for i,(a,b,t) in enumerate(LINES):
         d.text((x0+adv(t[:j]),55*S),c,font=F,fill=255,anchor='ls')
     im = im.resize((W,80),Image.LANCZOS)
     c = Image.new('RGBA',(W,80),(242,234,231,0)); c.putalpha(im)
+    if len(sys.argv) > 2:     # soft shadow, for footage with bright shots
+        g = im.filter(ImageFilter.GaussianBlur(6)).point(lambda v: min(190,int(v*1.5)))
+        sh = Image.new('RGBA',(W,80),(0,0,0,0)); sh.putalpha(g)
+        c = Image.alpha_composite(sh,c)
     c.save(f'{out}/l{i}.png')
     parts.append(f'[{i+2}:v]format=rgba,fade=in:st={a}:d=0.5:alpha=1,fade=out:st={b-.45:.2f}:d=0.45:alpha=1[t{i}]')
     parts.append(f"{prev}[t{i}]overlay=0:{BASE-55}:enable='between(t,{a},{b})'[v{i}]"); prev=f'[v{i}]'
